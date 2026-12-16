@@ -3,7 +3,7 @@
 **Start here.** This file says what is done, what is next, and how to check it. The reasoning and the full
 specification of the remaining work are in [`plan.md`](./plan.md).
 
-*Last updated 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
+*Last updated 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
 
 **Keep this file current.** Whoever does a step updates this file in the same pull request: the status table, the
 commit SHAs, anything that went differently from the plan, and what you learned about the environment. Put a decision
@@ -26,7 +26,7 @@ that changes in `plan.md`, with the reason.
 | What the assistant knows before it answers | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's request of 2026-10-28. See "The assistant is told what the app is showing" below |
 | The obvious things the assistant was still asking for | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's screenshot of 2026-10-29. See "One server is no choice at all" below |
 | PR 3a: rename `src/bun` to `src/core` | **implemented** | | Branch `claude/magical-edison-xa1bit`. One `refactor:` commit; tests (97 files, 1294) and `tsc` clean on dev and canary. `CHANNEL=stable npm test` fails before any test, because `package.json` is `1.0.0-rc.1` since the canary bump (not from the rename) |
-| PR 3b: end-to-end tests in containers | **planned** | | Decided 2026-12-16: `tauri-driver` + WebdriverIO, Linux containers and a Windows runner. See "Next" |
+| PR 3b: end-to-end tests in containers | **implemented** (Linux run here; Windows written, not run) | | Branch `claude/magical-edison-xa1bit`. Five spec files, ten tests; all pass on Ubuntu 22.04 and Fedora 45, each under weston and mutter. G5 and G6 are not in it yet. See "PR 3b: end-to-end tests" |
 | Android on Tauri, retire Capacitor | **started: groundwork** | | Outline in `plan.md`. Done here: `android` in `PLATFORMS` and `BuildInfo`, About text, no window layer on Android (`isAndroidWebview`). **Not done, and not possible in this sandbox:** `tauri android init` (needs the Android SDK), the NDK build of `ring`, the APK. See "Android" below |
 
 PR 0 and PR 1 were one pull request on `claude/elegant-fermi-u669ds` (pull request #20, merged as `648fe5b`). Test suite: 35 files and 233
@@ -779,7 +779,7 @@ Still open from this plan: the hardware gates G4 to G6 were never run by a perso
    the final paths and the rename is reviewed on its own.
 2. **PR 3a:** `git mv src/bun src/core`, one `refactor:` commit; update the imports, `webview-safe.spec.ts`,
    `scripts/release/write-build-info.mjs`, code comments, `CLAUDE.md`, `CONTRIBUTING.md` and the paths in
-   `docs/`. No alias for the old path. Merge it while no other open PR touches `src/core`.
+   `docs/`. No alias for the old path. Merge it while no other open PR touches `src/bun`.
 3. **Driver: `tauri-driver` + WebdriverIO against the built app** (WebKitWebDriver on Linux, msedgedriver on
    Windows). Not Playwright against the bare webview: the untested risk is in the shell and the platform.
 4. **Environments.** Linux: containers for Ubuntu 22.04 and Fedora, each run under weston and under mutter
@@ -799,6 +799,99 @@ Still open from this plan: the hardware gates G4 to G6 were never run by a perso
    and Windows. G5: the Windows runner upgrades the MSIX from the previous published Tauri build, and the
    upgrade from Electrobun is checked once by hand before the first stable release. G4 is covered by the
    container matrix, except NVIDIA.
+
+## PR 3b: end-to-end tests (2026-12-16)
+
+The tests drive the built app through `tauri-driver` and WebdriverIO 10. On Linux they run in containers, on native
+Wayland, with no X server. How to run them is under "Recipes", "End-to-end tests".
+
+**What was built**
+- **`docker/e2e/ubuntu-22.04.Dockerfile`:**
+  - The build dependencies, `webkit2gtk-driver` (WebKitWebDriver), weston 9 and mutter 42, GNOME Keyring and D-Bus.
+  - Node 24 from the official image.
+  - Rust 1.99.0 and `tauri-driver` 2.2.0.
+  - The app is built here, so the binary has the release build's glibc floor.
+- **`docker/e2e/fedora.Dockerfile`** only runs that binary:
+  - Fedora 45, with WebKitGTK 2.54, weston 15 and mutter 51.
+  - `tauri-driver` is built in a stage of its own.
+- **The scripts:**
+  - **`scripts/e2e/run.sh build | test <distro> <compositor> | all ...`** starts the container.
+  - **`scripts/e2e/in-container.sh`** starts D-Bus, an unlocked keyring with a folder of its own, the compositor
+    (`weston --backend=headless-backend.so` or `mutter --headless --wayland --no-x11 --virtual-monitor`) and
+    WebdriverIO, with `GDK_BACKEND=wayland` and no `DISPLAY`.
+  - **`scripts/e2e/image.sh <distro>`** pulls the published image, or builds it under the same tag when it isn't
+    published yet.
+  - **`.e2e/`** (ignored) holds what a run keeps: the Linux `node_modules`, the cargo registry, the build, and the
+    logs with a screenshot of each failed test. The host's own `node_modules` and `src-tauri/target` are not touched.
+- **`e2e/wdio.conf.ts`** starts:
+  - one mock Redmine per run (`/slow` at 31 s);
+  - one `tauri-driver` per spec file, so each spec starts the app with a data folder of its own (`XDG_DATA_HOME`
+    and `GEMIREDMINE_DATA_DIR`, `e2e/support/env.ts`). A restart inside a spec (`reloadSession`) keeps the folder.
+- **The specs:**
+  - `sign-in`: the welcome screen, the 301 message, the 30-second message, a password sign-in and the dashboard
+    (130 tasks).
+  - `restart`: the dashboard comes back after a restart without a sign-in form, from the database and the keyring.
+  - `single-instance`: a second start exits with 0 and the first copy keeps its one window.
+  - `detail-tabs`: a task from the dashboard and a log entry from the calendar open in tabs.
+  - `view-window`: a tab dragged out of the main window opens `view-todo`, and dropped back it closes that window
+    and returns as a tab.
+- **The workflows:**
+  - **`checks.yml`** gains `e2e`: Ubuntu 22.04 + weston on every pull request.
+  - **`e2e.yml`** (reusable) builds once in the Ubuntu image, runs the four Linux configurations as a matrix, and
+    runs the suite on `windows-latest` with the msedgedriver that matches the runner's WebView2
+    (`scripts/e2e/windows-driver.ps1`).
+  - **`weekly-tests.yml`** calls `e2e.yml`.
+  - **`canary.yml`** calls it on the pushed commit, and `publish` waits for it.
+  - **`build-images.yml`** publishes both images, tagged by the hash of their Dockerfiles
+    (`scripts/release/image-tags.sh e2e`).
+- **`scripts/e2e/__tests__/e2e-setup.test.ts`** pins the pieces together: the Rust and `tauri-driver` versions, the
+  image variables, the spec list, the exact WebdriverIO pins and the matrix.
+
+**Where it differs from the plan**
+- **Only the main window can be driven.** wry gives WebKit's automation session the first webview alone
+  (`register_automation` in wry 0.57). So `view-window` acts in the main window and reads all window labels from
+  Tauri (`plugin:window|get_all_windows`).
+- **The view goes back by the tab drop, not by Move to main window.** That button is in the view window, which
+  can't be driven. The plan said the opposite; the button stays a manual check.
+- **Two gestures are sent as DOM events,** because WebDriver can't make them: the pointer leaving the window with a
+  tab (WebDriver refuses to move outside the viewport), and the drop from another window. What follows each event
+  is the app's own code and real windows.
+- **Gates G5 (MSIX upgrade) and G6 (Electrobun-era data folder) are not in this pull request.** They are the next
+  step.
+
+**Findings that cost time**
+- **Fedora has WebKitWebDriver only in `webkitgtk6.0` (GTK 4).** It drives the app's WebKitGTK 4.1 of the same
+  release without trouble: the remote inspector protocol doesn't depend on GTK.
+- **`gnome-keyring-daemon` aborts in a container when it runs as root** ("error dropping process capabilities").
+  It can't drop root's capabilities there. `in-container.sh` starts it through `setpriv` with none, only as root;
+  CI runs as the runner's user. It also needs a writable data folder, or it never creates the "login" collection.
+- **D-Bus refuses to start for a user missing from `/etc/passwd`,** which is the case for CI's uid. The images make
+  the file writable, and `in-container.sh` adds the user.
+- **Fedora's Node 22 crashes (segfault) under WebdriverIO 10.** Both images use Node 24 from the official image.
+- **Tab text includes the ✕ of the close control.** Specs read a tab's title without its `aria-hidden` children.
+- **WebdriverIO 10 rejects a selector that matches several elements** (`StrictSelectorError`), and `*=text` matches
+  the page's root. `textOnScreen()` uses an XPath on the element's own text.
+- **Behind a proxy that inspects TLS** (this sandbox), build the images with
+  `--network host --secret id=extra_ca,src=<ca.pem> --build-arg HTTPS_PROXY=...`. Run them with
+  `E2E_DOCKER_ARGS="--network host -e HTTPS_PROXY -e https_proxy -e npm_config_https_proxy -e NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt"`.
+- Adding WebdriverIO changed `package-lock.json`, so the Android dependency image gets a new tag and is rebuilt on
+  `main`.
+
+**Verified here**
+- `scripts/e2e/run.sh` with the images built locally:
+  - all ten tests pass on Ubuntu 22.04 + weston, Ubuntu 22.04 + mutter, Fedora 45 + weston and Fedora 45 + mutter;
+  - about 45 s per run, after a 5m20s cold build of the app;
+  - Ubuntu 22.04 + weston also passes as uid 1001 in a copy of the repository, as on the runner.
+- **Mutation:** without the keyring, `restart` fails.
+- **Mutation:** a mismatched `tauri-driver` version fails `e2e-setup.test.ts`.
+- `npm test` (98 files, 1302 tests) and `npm run typecheck` (which now covers `e2e/` too).
+
+**Not verified**
+- **The Windows job** has never run: the WebView2 version lookup, the msedgedriver download, `tauri-driver` with
+  it, and the specs on WebView2 and Credential Manager.
+- **Any of the new workflows on GitHub:** the GHCR login and pull, building an image inside a job, the caches, and
+  the canary's wait.
+- **`image.sh`'s fallback that builds an image** was not run here; the images were built by hand.
 
 ## Before: land PR 2, then PR 2b (done)
 
@@ -927,6 +1020,20 @@ Sign in as `alice` with the password `secret`, or add the server with the API ke
 `0123456789abcdef0123456789abcdef01234567`. It sends no CORS headers, like a real Redmine. Base URLs select the
 behaviour: `http://127.0.0.1:8123/moved` answers 301, `/sso` answers 302 to a login page, and `/slow` answers after
 `--delay-ms`. It serves 130 open issues and about 60 days of time entries.
+
+### End-to-end tests
+
+```sh
+docker build -f docker/e2e/ubuntu-22.04.Dockerfile -t gemiredmine-e2e-ubuntu-22.04 .   # or let scripts/e2e/image.sh pull it
+docker build -f docker/e2e/fedora.Dockerfile -t gemiredmine-e2e-fedora .
+scripts/e2e/run.sh build                        # the app, in the Ubuntu 22.04 image (cold about 5 minutes)
+scripts/e2e/run.sh test ubuntu-22.04 weston     # or mutter; or fedora
+```
+
+- Results, the app's data folder per spec, the compositor and keyring logs, and screenshots of failed tests are under
+  `.e2e/out/<distro>-<compositor>/`.
+- To run one spec, add `--spec ./e2e/specs/<name>.spec.ts` to the `npx wdio run` line in `in-container.sh` for that run.
+- A local run as root works; the keyring is started without capabilities then (see "PR 3b").
 
 ### Smoke-test the real Tauri app on Linux (headless)
 

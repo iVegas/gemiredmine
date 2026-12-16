@@ -44,6 +44,9 @@ how the move went are in [`docs/tauri-migration/`](./docs/tauri-migration/progre
   and `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` check the Rust crate. Pull
   requests run them in CI; the crate needs the packages listed in the README's development setup.
 - The reusable build workflows run the unit tests and the type check before they package anything.
+- `scripts/e2e/run.sh all <ubuntu-22.04|fedora> <weston|mutter>` runs the end-to-end tests (`e2e/`) against the
+  built app in a container, on native Wayland with a real keyring. It needs only Docker. Pull requests run Ubuntu
+  22.04 with weston; `e2e.yml` runs every combination and Windows, weekly and before a canary is published.
 
 ## Windows packages and signing
 

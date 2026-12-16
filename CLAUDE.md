@@ -17,6 +17,8 @@ the remaining work. When you finish a step, update `progress.md` in the same pul
   A plain `npx tsc` or `npx vitest` does not; run `node scripts/release/write-build-info.mjs` if the generated
   `*.generated.ts` files are stale.
 - `node scripts/dev/mock-redmine.mjs` starts a fake Redmine (sign in as `alice` / `secret`).
+- `scripts/e2e/run.sh all ubuntu-22.04 weston` builds the app in a container and runs the end-to-end tests
+  (`e2e/`, WebdriverIO through tauri-driver) on a headless Wayland compositor; needs Docker.
 - `npm run tauri dev` runs the desktop app; `CHANNEL=<channel> npm run build:desktop` builds it.
   `cargo test --manifest-path src-tauri/Cargo.toml --lib` tests the Rust crate (system packages: see the README).
 
