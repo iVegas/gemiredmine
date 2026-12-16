@@ -9,8 +9,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     globals: true,
-    // The Rust crate's build output is not part of the test suite.
-    exclude: [...configDefaults.exclude, 'src-tauri/**'],
+    // The Rust crate's build output is not part of the test suite, nor are the end-to-end tests (WebdriverIO runs
+    // those against the built app: scripts/e2e/run.sh).
+    exclude: [...configDefaults.exclude, 'src-tauri/**', 'e2e/**', '.e2e/**'],
     server: {
       deps: {
         inline: [/svelte/]

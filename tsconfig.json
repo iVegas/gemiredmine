@@ -20,5 +20,5 @@
 			"node"
 		]
 	},
-	"exclude": ["node_modules", "build", "views", "dist", "dist-*", "src-tauri"]
+	"exclude": ["node_modules", "build", "views", "dist", "dist-*", "src-tauri", "e2e", ".e2e"]
 }
