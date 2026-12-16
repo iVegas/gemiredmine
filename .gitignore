@@ -7,3 +7,6 @@ src/mainview/dev-preview.generated.ts
 dist/
 artifacts/
 *.tsbuildinfo
+
+# The end-to-end runs (scripts/e2e/run.sh): Linux node_modules, the build and the test output.
+.e2e/

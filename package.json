@@ -15,7 +15,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "build:desktop": "node scripts/release/build-desktop.mjs",
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p e2e",
     "pretypecheck": "node scripts/release/write-build-info.mjs"
   },
   "repository": {
@@ -47,6 +47,12 @@
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/svelte": "^5.4.2",
     "@types/node": "^24.19.2",
+    "@wdio/cli": "10.2.0",
+    "@wdio/globals": "10.2.0",
+    "@wdio/local-runner": "10.2.0",
+    "@wdio/mocha-framework": "10.2.0",
+    "@wdio/spec-reporter": "10.2.0",
+    "@wdio/types": "10.2.0",
     "autoprefixer": "^10.6.1",
     "commit-and-tag-version": "^13.2.2",
     "husky": "^9.1.7",
@@ -56,7 +62,8 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",
-    "vitest": "^5.0.4"
+    "vitest": "^5.0.4",
+    "webdriverio": "10.2.0"
   },
   "overrides": {
     "uuid": "^11.1.1"
