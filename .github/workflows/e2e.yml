@@ -1,0 +1,171 @@
+# Reusable: the end-to-end tests of the built app on every platform the tests cover (docs/tauri-migration/progress.md,
+# "PR 3b"). Linux runs in containers (scripts/e2e/run.sh): Ubuntu 22.04 and Fedora, each under weston and under mutter,
+# all against one build made in the Ubuntu 22.04 image. Windows runs on the runner itself, through msedgedriver, because a
+# Windows container cannot show a WebView2 window. Called weekly (weekly-tests.yml) and before a canary is published
+# (canary.yml). Every pull request runs one Linux configuration (checks.yml).
+name: End-to-end tests
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      commit:
+        description: Commit to test. Empty tests the commit that started the run.
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+
+      - name: Log in to GHCR
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Cache the Rust build and the Linux node_modules
+        uses: actions/cache@v6
+        with:
+          path: |
+            .e2e/cargo/registry/index
+            .e2e/cargo/registry/cache
+            .e2e/target
+            .e2e/node_modules
+          key: e2e-build-${{ hashFiles('docker/e2e/ubuntu-22.04.Dockerfile', 'src-tauri/Cargo.lock', 'package-lock.json') }}
+          restore-keys: |
+            e2e-build-
+
+      - name: Build the app in the Ubuntu 22.04 image
+        run: |
+          eval "$(scripts/e2e/image.sh ubuntu-22.04)"
+          scripts/e2e/run.sh build
+
+      - name: Keep the build for the test jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux-app
+          path: .e2e/target/release/Gemiredmine-Unstable
+          retention-days: 3
+
+  linux:
+    needs: build-linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [ubuntu-22.04, fedora]
+        compositor: [weston, mutter]
+    name: linux (${{ matrix.distro }}, ${{ matrix.compositor }})
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+
+      - name: Log in to GHCR
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Get the build
+        uses: actions/download-artifact@v8
+        with:
+          name: e2e-linux-app
+          path: .e2e/target/release
+
+      - name: Cache the Linux node_modules
+        uses: actions/cache@v6
+        with:
+          path: .e2e/node_modules
+          key: e2e-node-${{ matrix.distro }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Run the tests
+        run: |
+          chmod +x .e2e/target/release/Gemiredmine-Unstable
+          eval "$(scripts/e2e/image.sh ${{ matrix.distro }})"
+          scripts/e2e/run.sh test ${{ matrix.distro }} ${{ matrix.compositor }}
+
+      - name: Keep the logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ matrix.distro }}-${{ matrix.compositor }}
+          path: .e2e/out
+          retention-days: 7
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    env:
+      CHANNEL: unstable
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        env:
+          HUSKY: '0'
+        run: npm ci
+
+      - name: Install Rust
+        # The same version as rust-toolchain.toml, which tauri-setup.test.ts checks.
+        run: rustup toolchain install 1.99.0 --profile minimal --no-self-update
+
+      - name: Cache Rust build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/bin/tauri-driver.exe
+            src-tauri/target
+          key: e2e-windows-${{ hashFiles('rust-toolchain.toml', 'src-tauri/Cargo.lock') }}
+          restore-keys: |
+            e2e-windows-
+
+      - name: Build the app
+        run: npm run build:desktop
+
+      - name: Install tauri-driver and the msedgedriver of this WebView2
+        shell: pwsh
+        run: |
+          if (-not (Get-Command tauri-driver -ErrorAction SilentlyContinue)) {
+            cargo install tauri-driver --version 2.2.0 --locked
+          }
+          $driver = scripts/e2e/windows-driver.ps1 -Destination "$env:RUNNER_TEMP\msedgedriver"
+          "E2E_NATIVE_DRIVER=$driver" >> $env:GITHUB_ENV
+
+      - name: Run the tests
+        shell: pwsh
+        env:
+          E2E_APP: ${{ github.workspace }}\src-tauri\target\release\Gemiredmine-Unstable.exe
+          E2E_OUT: ${{ github.workspace }}\.e2e\out\windows
+        run: npx wdio run e2e/wdio.conf.ts
+
+      - name: Keep the logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-windows
+          path: .e2e/out
+          retention-days: 7

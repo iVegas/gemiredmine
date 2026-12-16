@@ -64,3 +64,26 @@ jobs:
           eval "$(scripts/release/image-tags.sh flatpak)"
           scripts/release/build-image-once.sh "$ENV" -f docker/flatpak/env.Dockerfile
           echo "Published $ENV"
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Log in to GHCR
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Build and push the end-to-end test environments
+        run: |
+          set -eu
+          eval "$(scripts/release/image-tags.sh e2e)"
+          scripts/release/build-image-once.sh "$E2E_IMAGE_UBUNTU_22_04" -f docker/e2e/ubuntu-22.04.Dockerfile
+          scripts/release/build-image-once.sh "$E2E_IMAGE_FEDORA" -f docker/e2e/fedora.Dockerfile
+          echo "Published $E2E_IMAGE_UBUNTU_22_04 and $E2E_IMAGE_FEDORA"

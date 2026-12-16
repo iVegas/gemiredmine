@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   test:
@@ -31,3 +32,6 @@ jobs:
 
       - name: Type check
         run: npm run typecheck
+
+  e2e:
+    uses: ./.github/workflows/e2e.yml
