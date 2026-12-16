@@ -82,7 +82,8 @@ These must not change. PR 0's tests pin them.
 | PR 0 | Safety net: golden tests and a mock Redmine | no |
 | PR 1 | A runtime-neutral backend, still on Electrobun | next unstable build |
 | **PR 2** | **The Tauri shell on Linux and Windows, Electrobun removed** (6 commits, draft until gates G1-G6 pass). The window layer is a second PR (PR 2b), decided 2026-10-14; see "Window layer" | unstable on merge, then canary, then stable |
-| PR 3 (optional) | `tauri-driver` end-to-end tests; `git mv src/bun src/core` | no |
+| PR 3a | `git mv src/bun src/core` (decided 2026-12-16: before the tests, on its own) | no |
+| PR 3b | `tauri-driver` end-to-end tests in Linux containers and on a Windows runner; they replace most of G4 to G6 (decided 2026-12-16, see `progress.md`, "Next") | no |
 | Android phase | Tauri Android, retire Capacitor | later |
 
 PR 0 and PR 1 are described in [`progress.md`](./progress.md), including what changed against the first plan.
