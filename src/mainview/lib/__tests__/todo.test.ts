@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { filterTasksByProject, groupTasksByPriority, isOverdue, formatDueDate, listProjects } from '../todo';
-import type { RedmineIssue } from '../../../bun/redmine/types';
+import type { RedmineIssue } from '../../../core/redmine/types';
 
 const urgent = { id: 4, name: 'Urgent' };
 const high = { id: 3, name: 'High' };

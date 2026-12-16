@@ -1,5 +1,5 @@
-import type { PreviewPort } from '../../bun/backend';
-import { ViewWindows } from '../../bun/windows/view-windows';
+import type { PreviewPort } from '../../core/backend';
+import { ViewWindows } from '../../core/windows/view-windows';
 import type { GemiBackend } from '../../shared/backend';
 import { buildInfo } from '../../shared/build-info.generated';
 import type { PreviewRequests, WindowRequestHandlers, WindowRequests } from '../../shared/window-contract';

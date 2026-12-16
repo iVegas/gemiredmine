@@ -4,7 +4,7 @@
 // on, the last problem, what the user was typing, and the answers they have not read.
 
 import { get, writable } from 'svelte/store';
-import type { ChatMessage } from '../../bun/assistant/providers';
+import type { ChatMessage } from '../../core/assistant/providers';
 
 export interface Chat {
   id: string;

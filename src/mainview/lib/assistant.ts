@@ -3,10 +3,10 @@
 // ones of the MCP endpoint, so a change the assistant proposes waits in the approval notice like any other.
 
 import { get } from 'svelte/store';
-import { TOOLS } from '../../bun/mcp/tools';
-import { ask, assistantToday, type AssistantContext } from '../../bun/assistant/chat';
-import { transcribe, speak } from '../../bun/assistant/voice';
-import type { FetchLike } from '../../bun/redmine/client';
+import { TOOLS } from '../../core/mcp/tools';
+import { ask, assistantToday, type AssistantContext } from '../../core/assistant/chat';
+import { transcribe, speak } from '../../core/assistant/voice';
+import type { FetchLike } from '../../core/redmine/client';
 import { assistantSettingsProblem, isOnDeviceProvider, type AssistantSettings } from '../../shared/assistant';
 import { buildInfo } from '../../shared/build-info.generated';
 import { redmineApi } from './api';

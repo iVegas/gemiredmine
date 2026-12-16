@@ -7,7 +7,7 @@ import { toDateKey } from '../lib/calendar';
 import { activeView, openViews, resetViews, viewLabels } from '../lib/views';
 import { chats, newestChat, resetChats } from '../lib/chats';
 import { panels, resetDock } from '../lib/assistant-dock';
-import type { RedmineIssueDetails, RedmineTimeEntry } from '../../bun/redmine/types';
+import type { RedmineIssueDetails, RedmineTimeEntry } from '../../core/redmine/types';
 import type { TaskDetails } from '../../shared/backend';
 
 vi.mock('../lib/api', () => ({

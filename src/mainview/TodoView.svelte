@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ServerConnection } from './lib/store';
-  import type { RedmineIssue, RedmineReference } from '../bun/redmine/types';
+  import type { RedmineIssue, RedmineReference } from '../core/redmine/types';
   import { redmineApi } from './lib/api';
   import { redmineChanges } from './lib/data-changes';
   import { filterTasksByProject, formatDueDate, groupTasksByPriority, isOverdue, listProjects } from './lib/todo';

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ServerConnection } from './lib/store';
   import type { TaskDetails, TaskOptions, TimeActivity } from '../shared/backend';
-  import type { RedmineTimeEntry } from '../bun/redmine/types';
+  import type { RedmineTimeEntry } from '../core/redmine/types';
   import { redmineApi } from './lib/api';
   import { formatHours, parseHours, sumHours, toDateKey } from './lib/calendar';
   import { formatDueDate, isOverdue } from './lib/todo';

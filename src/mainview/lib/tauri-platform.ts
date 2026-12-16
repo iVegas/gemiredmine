@@ -5,10 +5,10 @@ import { fetch as pluginFetch } from '@tauri-apps/plugin-http';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import Database from '@tauri-apps/plugin-sql';
 import { buildInfo } from '../../shared/build-info.generated';
-import type { BackendPlatform, CredentialStore } from '../../bun/backend';
-import type { DataFs } from '../../bun/diagnostics/fs';
-import type { FetchLike } from '../../bun/redmine/client';
-import type { SqlDatabase, SqlRow } from '../../bun/storage/database';
+import type { BackendPlatform, CredentialStore } from '../../core/backend';
+import type { DataFs } from '../../core/diagnostics/fs';
+import type { FetchLike } from '../../core/redmine/client';
+import type { SqlDatabase, SqlRow } from '../../core/storage/database';
 import type { SystemAiSetup } from '../../shared/assistant';
 
 // The desktop shell runs the backend inside the webview. These are its hands: Rust-side HTTP and

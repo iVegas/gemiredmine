@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ServerConnection } from './lib/store';
-  import type { RedmineIssue, RedmineReference, RedmineTimeEntry } from '../bun/redmine/types';
+  import type { RedmineIssue, RedmineReference, RedmineTimeEntry } from '../core/redmine/types';
   import { redmineApi } from './lib/api';
   import { redmineChanges } from './lib/data-changes';
   import {

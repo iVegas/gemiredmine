@@ -5,7 +5,7 @@ import { redmineApi } from '../lib/api';
 import { toDateKey } from '../lib/calendar';
 import { get } from 'svelte/store';
 import { activeView, openViews, resetViews } from '../lib/views';
-import type { RedmineIssue } from '../../bun/redmine/types';
+import type { RedmineIssue } from '../../core/redmine/types';
 
 vi.mock('../lib/api', () => ({
   redmineApi: {

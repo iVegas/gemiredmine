@@ -1,5 +1,5 @@
 import { writable, derived, get } from 'svelte/store';
-import type { RedmineReference } from '../../bun/redmine/types';
+import type { RedmineReference } from '../../core/redmine/types';
 import { closeViewsOfServer } from './views';
 
 export interface ServerUser {

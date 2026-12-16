@@ -78,4 +78,4 @@ you are not signed in to is told so, and is asked to sign in to it in the app.
 
 The request arrives over HTTP in the desktop shell (`src-tauri/src/mcp.rs`), which checks it and passes it to the main
 window as an event. The window answers it from the servers in its store (`src/mainview/lib/mcp-host.ts`), using the
-message handler in `src/bun/mcp/`. The handler knows nothing about the platform, so its tests run without the app.
+message handler in `src/core/mcp/`. The handler knows nothing about the platform, so its tests run without the app.

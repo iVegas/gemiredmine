@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RedmineJournal, RedmineJournalDetail } from '../../../bun/redmine/types';
+import type { RedmineJournal, RedmineJournalDetail } from '../../../core/redmine/types';
 import {
   attachmentLink,
   customFieldText,

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { redmineApi } from '../lib/api';
   import { onDeviceState, onDeviceStateText, type OnDeviceState } from '../lib/on-device-ai';
-  import type { LocalModelServer } from '../../bun/assistant/discovery';
+  import type { LocalModelServer } from '../../core/assistant/discovery';
   import {
     ASSISTANT_PROVIDERS,
     ASSISTANT_PROVIDER_INFO,

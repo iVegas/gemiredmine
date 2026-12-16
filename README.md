@@ -59,9 +59,9 @@ Once you have downloaded and installed **gemiredmine**, follow these steps to ge
 ## 🏗️ Architecture
 
 - **Frontend:** Svelte (built with Vite) and Tailwind CSS v4. Source code is located in `src/mainview/` and builds to `views/mainview/`.
-- **Backend:** TypeScript that talks to Redmine. Source code is located in `src/bun/` (the folder name is historical). It runs inside the webview.
+- **Backend:** TypeScript that talks to Redmine. Source code is located in `src/core/` (the folder name is historical). It runs inside the webview.
 - **Desktop wrapper:** Tauri 2. The Rust crate in `src-tauri/` only wires up Tauri's HTTP, file, opener, SQL and single-instance plugins and the system's credential store; the app is not written in Rust.
-- **Storage:** A SQLite database (`gemiredmine.db`) in each channel's settings folder, with versioned migrations, in `src/bun/storage/`. It holds the configuration now and will hold the history of the Gemini conversations.
+- **Storage:** A SQLite database (`gemiredmine.db`) in each channel's settings folder, with versioned migrations, in `src/core/storage/`. It holds the configuration now and will hold the history of the Gemini conversations.
 - **Mobile wrapper:** Capacitor for Android synchronization.
 - **Testing:** Vitest and `@testing-library/svelte` for unit tests, Playwright for UI/E2E testing.
 

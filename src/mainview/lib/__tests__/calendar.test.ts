@@ -9,7 +9,7 @@ import {
   parseHours,
   toDateKey,
 } from '../calendar';
-import type { RedmineIssue, RedmineTimeEntry } from '../../../bun/redmine/types';
+import type { RedmineIssue, RedmineTimeEntry } from '../../../core/redmine/types';
 
 const entry = (id: number, spent_on: string, hours: number): RedmineTimeEntry => ({
   id,

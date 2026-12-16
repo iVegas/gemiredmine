@@ -5,7 +5,7 @@ import { fetch as pluginFetch } from '@tauri-apps/plugin-http';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import Database from '@tauri-apps/plugin-sql';
 import { buildInfo } from '../../../shared/build-info.generated';
-import { describeDataFsContract } from '../../../bun/diagnostics/__tests__/data-fs.contract';
+import { describeDataFsContract } from '../../../core/diagnostics/__tests__/data-fs.contract';
 import { resetFakePluginFs, type FakePluginFs } from './support/fake-plugin-fs';
 import {
   DATABASE_FILE,

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { deriveBuildInfo, hostPlatform } from './channels.mjs';
 
 const OUTPUT = fileURLToPath(new URL('../../src/shared/build-info.generated.ts', import.meta.url));
-const DEV_PREVIEW_ENTRY = fileURLToPath(new URL('../../src/bun/dev-preview.generated.ts', import.meta.url));
+const DEV_PREVIEW_ENTRY = fileURLToPath(new URL('../../src/core/dev-preview.generated.ts', import.meta.url));
 const VIEW_DEV_PREVIEW_ENTRY = fileURLToPath(new URL('../../src/mainview/dev-preview.generated.ts', import.meta.url));
 const PACKAGE_JSON = fileURLToPath(new URL('../../package.json', import.meta.url));
 

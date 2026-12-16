@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { redmineApi } from '../lib/api';
-  import type { DevPreviewStatus, FeedbackResult } from '../../bun/diagnostics/service';
+  import type { DevPreviewStatus, FeedbackResult } from '../../core/diagnostics/service';
 
   let status: DevPreviewStatus | null = null;
   let loadError = '';

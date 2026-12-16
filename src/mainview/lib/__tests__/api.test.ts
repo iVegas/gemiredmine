@@ -57,9 +57,9 @@ vi.mock('../window-layer', () => ({
   remoteWindowApi: () => fake.remoteApi,
   remotePreview: () => fake.preview,
 }));
-vi.mock('../../../bun/backend', () => ({ createBackend: vi.fn(() => fake.backend) }));
+vi.mock('../../../core/backend', () => ({ createBackend: vi.fn(() => fake.backend) }));
 
-import { createBackend } from '../../../bun/backend';
+import { createBackend } from '../../../core/backend';
 import { redmineApi } from '../api';
 import { backend, hasDesktopBackend, hasWindowLayer, isAndroidWebview, windowBackend } from '../bridge';
 import { canDetachViews } from '../windows';
@@ -236,7 +236,7 @@ describe('the backend of each window', () => {
     fake.window.label = label;
     vi.resetModules();
     const bridge = await import('../bridge');
-    const { createBackend: create } = await import('../../../bun/backend');
+    const { createBackend: create } = await import('../../../core/backend');
     bridge.backend();
     return vi.mocked(create).mock.calls.at(-1)!;
   }

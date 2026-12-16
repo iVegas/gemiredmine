@@ -1,5 +1,5 @@
 import { isTauri } from '@tauri-apps/api/core';
-import { createBackend } from '../../bun/backend';
+import { createBackend } from '../../core/backend';
 import type { GemiBackend } from '../../shared/backend';
 import type { WindowMessages } from '../../shared/window-contract';
 import { expireSignIn } from './sign-in';
