@@ -19,15 +19,19 @@ describe('the Canary workflow', () => {
   it('sets the version and pushes it before any build starts', () => {
     expect(canary).toContain('node scripts/release/publish.mjs bump-candidate --candidate "$CANDIDATE"');
     expect(canary).toContain('git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"');
-    for (const job of ['build-linux', 'build-windows', 'build-android']) {
+    for (const job of ['build-linux', 'build-windows', 'build-android', 'e2e']) {
       expect(canary, job).toContain(`${job}:\n    needs: prepare\n`);
     }
   });
 
   it('builds and tags the commit it pushed', () => {
     expect(canary).toContain('commit=$(git rev-parse HEAD)');
-    expect(canary.match(/commit: \$\{\{ needs\.prepare\.outputs\.commit \}\}/g)).toHaveLength(3);
-    expect(canary).toContain('needs: [build-linux, build-windows, build-android]');
+    expect(canary.match(/commit: \$\{\{ needs\.prepare\.outputs\.commit \}\}/g)).toHaveLength(4);
+    expect(canary).toContain('needs: [build-linux, build-windows, build-android, e2e]');
+  });
+
+  it('publishes only after the end-to-end tests pass on the commit it pushed', () => {
+    expect(canary).toContain('uses: ./.github/workflows/e2e.yml');
   });
 });
 

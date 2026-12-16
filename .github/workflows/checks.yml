@@ -92,3 +92,45 @@ jobs:
 
       - name: Test
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
+
+  # The end-to-end tests in one configuration: the oldest supported system and a minimal Wayland compositor, in the
+  # container that scripts/e2e/run.sh uses. The full matrix, Windows included, is e2e.yml (weekly, and before a canary).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Log in to GHCR
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Cache the Rust build and the Linux node_modules
+        uses: actions/cache@v6
+        with:
+          path: |
+            .e2e/cargo/registry/index
+            .e2e/cargo/registry/cache
+            .e2e/target
+            .e2e/node_modules
+          key: e2e-build-${{ hashFiles('docker/e2e/ubuntu-22.04.Dockerfile', 'src-tauri/Cargo.lock', 'package-lock.json') }}
+          restore-keys: |
+            e2e-build-
+
+      - name: Build the app and run the tests (Ubuntu 22.04, weston)
+        run: |
+          eval "$(scripts/e2e/image.sh ubuntu-22.04)"
+          scripts/e2e/run.sh all ubuntu-22.04 weston
+
+      - name: Keep the logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-ubuntu-22.04-weston
+          path: .e2e/out
+          retention-days: 7

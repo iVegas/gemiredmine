@@ -97,8 +97,15 @@ jobs:
       commit: ${{ needs.prepare.outputs.commit }}
     secrets: inherit
 
+  # The end-to-end tests on every platform they cover, on the commit being released. Nothing is published unless they pass.
+  e2e:
+    needs: prepare
+    uses: ./.github/workflows/e2e.yml
+    with:
+      commit: ${{ needs.prepare.outputs.commit }}
+
   publish:
-    needs: [build-linux, build-windows, build-android]
+    needs: [build-linux, build-windows, build-android, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: write
