@@ -3,7 +3,7 @@
 **Start here.** This file says what is done, what is next, and how to check it. The reasoning and the full
 specification of the remaining work are in [`plan.md`](./plan.md).
 
-*Last updated 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
+*Last updated 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
 
 **Keep this file current.** Whoever does a step updates this file in the same pull request: the status table, the
 commit SHAs, anything that went differently from the plan, and what you learned about the environment. Put a decision
@@ -25,7 +25,8 @@ that changes in `plan.md`, with the reason.
 | Several chats, dragged and resized, and a shortcut | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's request of 2026-10-28. See "Chat windows: several at once, moved and resized" below |
 | What the assistant knows before it answers | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's request of 2026-10-28. See "The assistant is told what the app is showing" below |
 | The obvious things the assistant was still asking for | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's screenshot of 2026-10-29. See "One server is no choice at all" below |
-| PR 3: end-to-end tests, rename `src/bun` to `src/core` | optional | | Best at the start of the Android phase |
+| PR 3a: rename `src/bun` to `src/core` | **next** | | Decided 2026-12-16: a mechanical PR of its own, before the tests. See "Next" |
+| PR 3b: end-to-end tests in containers | **planned** | | Decided 2026-12-16: `tauri-driver` + WebdriverIO, Linux containers and a Windows runner. See "Next" |
 | Android on Tauri, retire Capacitor | **started: groundwork** | | Outline in `plan.md`. Done here: `android` in `PLATFORMS` and `BuildInfo`, About text, no window layer on Android (`isAndroidWebview`). **Not done, and not possible in this sandbox:** `tauri android init` (needs the Android SDK), the NDK build of `ring`, the APK. See "Android" below |
 
 PR 0 and PR 1 were one pull request on `claude/elegant-fermi-u669ds` (pull request #20, merged as `648fe5b`). Test suite: 35 files and 233
@@ -765,7 +766,41 @@ clean Windows 11. That is gate G5. A runner has WebView2 and a desktop session, 
   so the last minute of events is lost when the app closes. This was already true on Electrobun.
 - A connection error reads "error sending request for url (...)", which names neither the cause nor the certificate.
 
-## Next: land PR 2, then PR 2b
+## Next: PR 3, decided with the owner (2026-12-16)
+
+**Where `main` stands** (`a6a4dc8`): PR 2 and PR 2b are merged; canary `1.0.0-rc.1` was cut on 2026-10-29
+(`e90f745`); since then only the to-do list's project filter (`a6a4dc8`) and a test fix (`29986d5`) landed.
+Still open from this plan: the hardware gates G4 to G6 were never run by a person; the Android items marked
+"not done" below (cleartext, icons, retiring Capacitor, nothing run on a device); and PR 3.
+
+**The owner chose PR 3 next**, and to run the platform checks in containers instead of by hand. Decisions:
+
+1. **Two pull requests: the rename first (PR 3a), then the tests (PR 3b)**, so the tests are written against
+   the final paths and the rename is reviewed on its own.
+2. **PR 3a:** `git mv src/bun src/core`, one `refactor:` commit; update the imports, `webview-safe.spec.ts`,
+   `scripts/release/write-build-info.mjs`, code comments, `CLAUDE.md`, `CONTRIBUTING.md` and the paths in
+   `docs/`. No alias for the old path. Merge it while no other open PR touches `src/bun`.
+3. **Driver: `tauri-driver` + WebdriverIO against the built app** (WebKitWebDriver on Linux, msedgedriver on
+   Windows). Not Playwright against the bare webview: the untested risk is in the shell and the platform.
+4. **Environments.** Linux: containers for Ubuntu 22.04 and Fedora, each run under weston and under mutter
+   (`--headless`), with WebKitWebDriver, a D-Bus session with an unlocked keyring and the mock Redmine.
+   Windows: a `windows-latest` runner with msedgedriver (a Windows container cannot show a WebView2 window).
+   An NVIDIA machine stays a manual check (no GPU on the runners).
+5. **Images:** `docker/e2e/<distro>.Dockerfile`, built by `build-images.yml` and pushed to GHCR with tags from
+   the hash of their inputs, as the Android image is; `scripts/e2e/run.sh <distro> <compositor>` runs the same
+   thing on a developer's machine with Docker.
+6. **When:** one configuration (Ubuntu 22.04 + weston) on every pull request in `checks.yml`; the full matrix,
+   Windows included, in `weekly-tests.yml`, and required before a canary run.
+7. **The first suite**, one spec file each: sign-in against the mock (the dashboard figures, `/moved`, `/slow`);
+   a restart (servers from the database, "Remember me" through the keyring); a second start brings the first
+   forward; task and log entry tabs; detaching a tab and **Move to main window**. A tab dropped between windows
+   stays a unit test and a manual check (WebDriver cannot drag across windows on Wayland).
+8. **Gates.** G6 becomes a fixture: an Electrobun-era data folder that the suite copies in, checked on Linux
+   and Windows. G5: the Windows runner upgrades the MSIX from the previous published Tauri build, and the
+   upgrade from Electrobun is checked once by hand before the first stable release. G4 is covered by the
+   container matrix, except NVIDIA.
+
+## Before: land PR 2, then PR 2b (done)
 
 1. ~~Check the Unstable run that the merge of PR 0 and PR 1 triggered.~~ It succeeded (run #8).
 2. ~~Open the draft pull request and dispatch the two build workflows.~~ Done: pull request #21; gates G1 to G3 passed.
