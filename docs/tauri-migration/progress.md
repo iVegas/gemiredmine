@@ -25,7 +25,7 @@ that changes in `plan.md`, with the reason.
 | Several chats, dragged and resized, and a shortcut | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's request of 2026-10-28. See "Chat windows: several at once, moved and resized" below |
 | What the assistant knows before it answers | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's request of 2026-10-28. See "The assistant is told what the app is showing" below |
 | The obvious things the assistant was still asking for | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's screenshot of 2026-10-29. See "One server is no choice at all" below |
-| PR 3a: rename `src/bun` to `src/core` | **next** | | Decided 2026-12-16: a mechanical PR of its own, before the tests. See "Next" |
+| PR 3a: rename `src/bun` to `src/core` | **implemented** | | Branch `claude/magical-edison-xa1bit`. One `refactor:` commit; tests (97 files, 1294) and `tsc` clean on dev and canary. `CHANNEL=stable npm test` fails before any test, because `package.json` is `1.0.0-rc.1` since the canary bump (not from the rename) |
 | PR 3b: end-to-end tests in containers | **planned** | | Decided 2026-12-16: `tauri-driver` + WebdriverIO, Linux containers and a Windows runner. See "Next" |
 | Android on Tauri, retire Capacitor | **started: groundwork** | | Outline in `plan.md`. Done here: `android` in `PLATFORMS` and `BuildInfo`, About text, no window layer on Android (`isAndroidWebview`). **Not done, and not possible in this sandbox:** `tauri android init` (needs the Android SDK), the NDK build of `ring`, the APK. See "Android" below |
 
@@ -40,7 +40,7 @@ tests before, 44 files and 356 tests (one skipped) after PR 1 alone, and 47 file
 - `scripts/release/__tests__/release-identity.golden.test.ts` and its snapshot pin, for every channel, the build info,
   release tags, AppImage names, update information, desktop entry, MSIX version, manifest, App Installer file and feed
   URLs. **In PR 2 only the `Executable=` line of the manifest may change in this snapshot.**
-- `src/bun/diagnostics/__tests__/data-dir.golden.spec.ts` and its snapshot pin the developer preview's data folder:
+- `src/core/diagnostics/__tests__/data-dir.golden.spec.ts` and its snapshot pin the developer preview's data folder:
   layout, file contents, the exact text of `settings.json`, and the modes 0700 and 0600 (skipped on Windows).
 - `scripts/dev/mock-redmine.mjs` is a dependency-free stand-in for a Redmine server; see "Recipes" below.
   `scripts/dev/__tests__/mock-redmine.test.ts` runs the real client and sign-in against it over HTTP.
@@ -48,24 +48,24 @@ tests before, 44 files and 356 tests (one skipped) after PR 1 alone, and 47 file
 
 ### PR 1: a backend that runs anywhere
 
-*Paths here are as of PR 1. PR 2 removed `src/bun/rpc.ts` and `paths.ts`, and moved `node-data-fs.ts` to `src/bun/diagnostics/__tests__/support/`.*
+*Paths here are as of PR 1. PR 2 removed `src/core/rpc.ts` and `paths.ts`, and moved `node-data-fs.ts` to `src/core/diagnostics/__tests__/support/`.*
 
-The backend (`src/bun/`) no longer uses `node:` imports, `Buffer` or `process` in the files that must stay portable, so
+The backend (`src/core/`) no longer uses `node:` imports, `Buffer` or `process` in the files that must stay portable, so
 PR 2 can run it inside the Tauri webview and the Android phase can reuse it.
 
 - `src/shared/backend.ts`: `GemiBackend`, the interface the user interface calls. `redmineApi` is typed against it.
-- `src/bun/backend.ts`: `createBackend(platform, options)` implements it. A `BackendPlatform` supplies everything
+- `src/core/backend.ts`: `createBackend(platform, options)` implements it. A `BackendPlatform` supplies everything
   platform specific: `fetch`, a `DataFs`, `dataDir()`, `openUrl()` and `environment()`.
-- `src/bun/rpc.ts` is now a thin Electrobun adapter that supplies Bun's `fetch`, `nodeDataFs`, `dataDirFor` and
+- `src/core/rpc.ts` is now a thin Electrobun adapter that supplies Bun's `fetch`, `nodeDataFs`, `dataDirFor` and
   `Utils.openExternal`, and maps each RPC request to a backend call.
-- `src/bun/diagnostics/fs.ts`: `DataFs`, the async file interface. `src/bun/node-data-fs.ts` implements it on
+- `src/core/diagnostics/fs.ts`: `DataFs`, the async file interface. `src/core/node-data-fs.ts` implements it on
   `node:fs/promises`. `DiagnosticsStore` and `DevPreview` use it; `DevPreview.open()` replaces the constructor.
-- `src/bun/redmine/client.ts`: an injectable `fetch` and abort signal; `RedmineMovedError` for redirects; failed
+- `src/core/redmine/client.ts`: an injectable `fetch` and abort signal; `RedmineMovedError` for redirects; failed
   responses release their body.
-- `src/bun/timeout.ts`: `withTimeout`.
-- `src/bun/__tests__/webview-safe.spec.ts` fails when `node:` imports, `Buffer`, `process` or `Bun` appear in
+- `src/core/timeout.ts`: `withTimeout`.
+- `src/core/__tests__/webview-safe.spec.ts` fails when `node:` imports, `Buffer`, `process` or `Bun` appear in
   `backend.ts`, `timeout.ts`, `redmine/` or `diagnostics/`. Code that needs them belongs next to `rpc.ts`.
-- `src/bun/diagnostics/__tests__/data-fs.contract.ts` is a test suite any `DataFs` must pass. It runs for `nodeDataFs`
+- `src/core/diagnostics/__tests__/data-fs.contract.ts` is a test suite any `DataFs` must pass. It runs for `nodeDataFs`
   and for an in-memory fake. **PR 2's file-plugin adapter must run it too.**
 
 **Behaviour changes users can see**
@@ -79,7 +79,7 @@ PR 2 can run it inside the Tauri webview and the Android phase can reuse it.
   message is tested.
 - `RedmineMovedError` is thrown only for 301, 302, 303, 307 and 308. Other 3xx answers stay plain `RedmineApiError`.
   `RedmineApiError` got an optional third `message` parameter for this.
-- The serial queue is `src/bun/diagnostics/serial.ts` (inside `diagnostics/`, so the portability test scans it). Turning
+- The serial queue is `src/core/diagnostics/serial.ts` (inside `diagnostics/`, so the portability test scans it). Turning
   the preview on and off is queued with it as well, so the saved setting always matches the last request.
 - An in-memory `DataFs` (`diagnostics/__tests__/support/memory-data-fs.ts`) and the contract suite were added so the
   Tauri adapter can be tested without a real webview.
@@ -91,10 +91,10 @@ PR 2 can run it inside the Tauri webview and the Android phase can reuse it.
 ### Merge with main
 
 While the pull request was open, `main` gained `e9f36d1`, "drag view tabs to reorder them or into windows of their own".
-It changed the same three files as PR 1 (`src/bun/rpc.ts`, `src/shared/rpc.ts`, `src/mainview/lib/api.ts`), so `main`
+It changed the same three files as PR 1 (`src/core/rpc.ts`, `src/shared/rpc.ts`, `src/mainview/lib/api.ts`), so `main`
 was merged into the branch (`7340021`) and the conflicts were resolved by combining the two changes:
 
-- `src/bun/rpc.ts`: `createRpc(windowRequests)` (one RPC per window, from `main`) is built on the single shared
+- `src/core/rpc.ts`: `createRpc(windowRequests)` (one RPC per window, from `main`) is built on the single shared
   `createBackend` adapter, so every window uses the same developer preview and files.
 - `src/shared/rpc.ts`: `main`'s window requests and messages stay; the request and response types come from `./backend`.
 - `src/mainview/lib/api.ts` and `bridge.ts`: `redmineApi` is typed as `GemiBackend`; the 35 s request limit is applied
@@ -153,7 +153,7 @@ down`, `30ebcf9` `refactor(backend): let a second window use the preview that an
 on Tauri`, and a docs commit. A tab can be dragged out of the main window into a view window, and dragged back by that
 window's title bar, as it could on Electrobun.
 
-- **`ViewWindows` is unchanged.** `src/bun/windows/view-windows.ts` runs in the main window's webview. It needs a
+- **`ViewWindows` is unchanged.** `src/core/windows/view-windows.ts` runs in the main window's webview. It needs a
   synchronous host, and Tauri answers asynchronously, so `src/mainview/lib/tauri-windows.ts` (`TauriHost`) keeps the latest
   answers (window frames, minimized state, scale factor, the pointer, the work areas) and refreshes them before they are
   needed: when a view is detached, when the tab strip is reported, and on each step of a drag.
@@ -235,7 +235,7 @@ asked for a storage for the application now, for the configuration and for that 
 **What was built**
 - One SQLite database per channel, `gemiredmine.db`, in the channel's data folder (the folder the developer preview already uses:
   `$XDG_DATA_HOME/gemiredmine-<channel>`, `%LOCALAPPDATA%\gemiredmine-<channel>`, or `GEMIREDMINE_DATA_DIR`). Channels never share it.
-- `src/bun/storage/` (portable; `webview-safe.spec.ts` scans it): `SqlDatabase` (`execute`, `select`), `migrations.ts` (a list of
+- `src/core/storage/` (portable; `webview-safe.spec.ts` scans it): `SqlDatabase` (`execute`, `select`), `migrations.ts` (a list of
   versioned steps), `app-storage.ts` (`AppStorage`: the servers, and a `settings` table for configuration as JSON).
   The conversation history will be new tables in a new migration. No tables for it exist yet, because its shape is not known.
 - `GemiBackend.loadSavedServers` and `saveServers`. `src/mainview/lib/persistence.ts` loads the servers when the main window starts
@@ -400,10 +400,10 @@ prove only that the app starts.
 
 - The Assistant view is a chat with a model: Anthropic, Google Gemini, or any OpenAI-compatible server (OpenAI, Lemonade,
   Ollama, LM Studio). The user names the model and, for a local server, its address. The guide is `docs/ai-assistant.md`.
-- The model calls the MCP endpoint's tools (`src/bun/mcp/tools.ts`), so it reads Redmine the way an agent does. Its
+- The model calls the MCP endpoint's tools (`src/core/mcp/tools.ts`), so it reads Redmine the way an agent does. Its
   time entries and task changes are proposals, and they wait in the approval notice like any other: nothing is written
   without an approval.
-- The request and reply formats of the three services are in `src/bun/assistant/providers.ts`, the loop that runs tool
+- The request and reply formats of the three services are in `src/core/assistant/providers.ts`, the loop that runs tool
   calls in `chat.ts` (at most eight model replies per question), and the voice requests in `voice.ts`. They are portable
   and their tests need no network.
 - A voice model is optional and attached in Settings. Speech goes to its speech-to-text model; replies are read aloud
@@ -431,7 +431,7 @@ at what the machine already had.
   (navigation and the user menu, then the tab strip); a view window keeps its single row with "Move to main window".
   The user menu lost its "Assistant" entry, since it has a place of its own; it keeps the server, the server context,
   "Manage servers…" and "About".
-- **`src/bun/assistant/discovery.ts`** asks the usual local addresses (Ollama 11434, LM Studio 1234, Lemonade or vLLM
+- **`src/core/assistant/discovery.ts`** asks the usual local addresses (Ollama 11434, LM Studio 1234, Lemonade or vLLM
   8000, llama.cpp or LocalAI 8080, Jan 1337, GPT4All 4891, text generation web UI 5000) for `/models`, all at once, with
   a 1.5 s limit each. Portable, so its tests need no network. `backend.findLocalModelServers()` asks any address the
   environment names first.
@@ -570,7 +570,7 @@ its own, the way a tab can be.
 The owner's screenshot: asked "how many hours have I already logged", the assistant asked back which project, then
 which server, then said it could not total time across tasks at all. Two faults, one of them real.
 
-- **The context block.** `assistantSystemPrompt` now takes an `AssistantContext` (`src/bun/assistant/chat.ts`) and
+- **The context block.** `assistantSystemPrompt` now takes an `AssistantContext` (`src/core/assistant/chat.ts`) and
   `assistantContextLines` turns it into sentences after the standing instructions: today's date with its weekday
   (`assistantToday`), the server the app is showing with the login signed in to it, the other servers by name, and the
   project the user has selected. The instructions themselves gained three lines: answer from the context rather than
@@ -578,7 +578,7 @@ which server, then said it could not total time across tasks at all. Two faults,
   "this week" and "this month" out from today. `src/mainview/lib/assistant.ts` builds the context with
   `assistantContext()` from `storeHost.servers()` and `activeProject`; no address and no API key is part of it, which a
   test pins.
-- **`list_my_time`** (`src/bun/mcp/tools.ts`) is the tool that was missing: the time the user logged themselves on a
+- **`list_my_time`** (`src/core/mcp/tools.ts`) is the tool that was missing: the time the user logged themselves on a
   server between two days, with the total hours and the totals per project and per task, largest first. Without dates
   it covers the last 30 days ending today. `listTimeEntries` is now part of `McpApi`, so the MCP endpoint offers the
   tool to agents as well; `docs/ai-agents.md` lists it.
@@ -779,7 +779,7 @@ Still open from this plan: the hardware gates G4 to G6 were never run by a perso
    the final paths and the rename is reviewed on its own.
 2. **PR 3a:** `git mv src/bun src/core`, one `refactor:` commit; update the imports, `webview-safe.spec.ts`,
    `scripts/release/write-build-info.mjs`, code comments, `CLAUDE.md`, `CONTRIBUTING.md` and the paths in
-   `docs/`. No alias for the old path. Merge it while no other open PR touches `src/bun`.
+   `docs/`. No alias for the old path. Merge it while no other open PR touches `src/core`.
 3. **Driver: `tauri-driver` + WebdriverIO against the built app** (WebKitWebDriver on Linux, msedgedriver on
    Windows). Not Playwright against the bare webview: the untested risk is in the shell and the platform.
 4. **Environments.** Linux: containers for Ubuntu 22.04 and Fedora, each run under weston and under mutter
@@ -906,9 +906,9 @@ icon; the developer and copyright have no place in an APK's install screen, so t
 **AI agents: the MCP endpoint (2026-10-26).** The desktop app runs a local endpoint that AI agents connect to, over MCP
 (Streamable HTTP, bearer token). The Rust side (`src-tauri/src/mcp.rs`) listens on 127.0.0.1 only, checks the Host, the
 Origin and the token before it reads a body, and passes each request to the main window as an `mcp-request` event. The
-window answers with `mcp_respond`. The message handler is portable (`src/bun/mcp/`): four read-only tools over the
+window answers with `mcp_respond`. The message handler is portable (`src/core/mcp/`): four read-only tools over the
 servers the user added, and two tools that propose a change (`log_time`, `update_task`). A proposal runs only when the user
-approves it under AI agents in Settings, with the user's own key (`src/bun/mcp/proposals.ts`). The token can be replaced,
+approves it under AI agents in Settings, with the user's own key (`src/core/mcp/proposals.ts`). The token can be replaced,
 which restarts a running endpoint. Proposals are kept in the app's SQLite database (migration 3, the `proposals` table): a
 waiting change survives a restart, and one that was running is marked failed, not run again. The user guide is
 `docs/ai-agents.md`.

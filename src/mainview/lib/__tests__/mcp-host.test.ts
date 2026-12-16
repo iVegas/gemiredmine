@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { MAX_WAITING_PROPOSALS } from '../../../bun/mcp/host';
+import { MAX_WAITING_PROPOSALS } from '../../../core/mcp/host';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { get } from 'svelte/store';

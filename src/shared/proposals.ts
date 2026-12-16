@@ -1,5 +1,5 @@
 // A change that an AI agent asked for, which waits for the user. The app keeps it in its database, so it survives a
-// restart, and the endpoint answers an agent about it from there (src/bun/mcp).
+// restart, and the endpoint answers an agent about it from there (src/core/mcp).
 
 /**
  * A change that an agent asks for. It does nothing until the user approves it in the app: the agent only proposes it.

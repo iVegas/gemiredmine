@@ -1,7 +1,7 @@
 <script lang="ts">
   import DashboardCard from './DashboardCard.svelte';
   import type { ServerConnection } from '../lib/store';
-  import type { RedmineIssue, RedmineReference } from '../../bun/redmine/types';
+  import type { RedmineIssue, RedmineReference } from '../../core/redmine/types';
   import { redmineApi } from '../lib/api';
   import { openTask, openView } from '../lib/views';
   import { formatDueDate, groupTasksByPriority, isOverdue } from '../lib/todo';

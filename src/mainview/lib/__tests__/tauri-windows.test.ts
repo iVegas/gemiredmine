@@ -5,7 +5,7 @@ vi.mock('../window-transport', async (importOriginal) => ({
   sendMessage: vi.fn(async () => {}),
 }));
 
-import { DRAG_POLL_MS, ViewWindows } from '../../../bun/windows/view-windows';
+import { DRAG_POLL_MS, ViewWindows } from '../../../core/windows/view-windows';
 import type { SessionSnapshot, TabStripLayout } from '../../../shared/window-contract';
 import type { Rect } from '../../../shared/windows';
 import { TauriHost, type NativeWindow, type WindowSystem } from '../tauri-windows';

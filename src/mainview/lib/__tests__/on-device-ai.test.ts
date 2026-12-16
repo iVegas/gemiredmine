@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ON_DEVICE_SYSTEM_PROMPT, askOnDevice, onDeviceState, onDeviceStateText, promptApi } from '../on-device-ai';
-import type { ChatMessage } from '../../../bun/assistant/providers';
+import type { ChatMessage } from '../../../core/assistant/providers';
 
 type Global = { LanguageModel?: unknown; ai?: unknown };
 

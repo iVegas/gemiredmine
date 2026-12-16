@@ -35,11 +35,11 @@ process. Android runs on **Capacitor 8**.
 
 ### Electrobun coupling (complete list)
 
-- **App code:** `src/bun/index.ts` (opens the main window through `ViewWindows`); `src/bun/rpc.ts`
+- **App code:** `src/core/index.ts` (opens the main window through `ViewWindows`); `src/core/rpc.ts`
   (`BrowserView.defineRPC`, `Utils.openExternal`); `src/shared/rpc.ts` (`RPCSchema` type);
   `src/mainview/lib/bridge.ts` (`Electroview`, the `__electrobun` guard, the message listener).
 - **Window layer (added to `main` by `e9f36d1`, after this plan was first written):**
-  `src/bun/windows/electrobun-host.ts` (`BrowserWindow`, `Screen`) under the portable `view-windows.ts`; one RPC per
+  `src/core/windows/electrobun-host.ts` (`BrowserWindow`, `Screen`) under the portable `view-windows.ts`; one RPC per
   window (`createRpc`); window requests and messages typed in `src/shared/rpc.ts`; `src/mainview/lib/windows.ts`.
   See "Window layer" under PR 2.
 - **Config and stubs:** `electrobun.config.ts`; `src/types/shims.d.ts` (exists only for Electrobun).
@@ -58,7 +58,7 @@ process. Android runs on **Capacitor 8**.
 These must not change. PR 0's tests pin them.
 
 - **Data folders:** `$XDG_DATA_HOME` or `~/.local/share/<dataDirName>`, and `%LOCALAPPDATA%\<dataDirName>`, plus the
-  `GEMIREDMINE_DATA_DIR` override (`src/bun/paths.ts`).
+  `GEMIREDMINE_DATA_DIR` override (`src/core/paths.ts`).
 - **Data formats:** `settings.json`, `logs/diagnostics[.N].jsonl`, `feedback/feedback-*.md`. Files 0600, folders 0700.
 - **Identifiers:** `com.gemiredmine.app[.canary|.unstable|.dev]`. tauri-cli 2.12.2 only *warns* about an identifier
   ending in `.app` (`build.rs:190`), so the stable MSIX identity stays.
@@ -105,15 +105,15 @@ This landed after the plan was first written and is the largest piece of Electro
 backend. Read it before estimating PR 2.
 
 **What it is**
-- `src/bun/windows/view-windows.ts`: `ViewWindows`, the window manager. It is plain TypeScript and does not import
+- `src/core/windows/view-windows.ts`: `ViewWindows`, the window manager. It is plain TypeScript and does not import
   Electrobun. It needs a `ViewWindowsHost` (open a window, read the pointer, read the primary mouse button, find a
   display's work area, run a repeating task) and works with `AppWindow`s (frame, minimized, activate, close, move and
   close events, and `send` for messages to that window's webview). It follows a dragged view window by polling the
   pointer and the mouse button every 40 ms, and puts the view back into a tab when the window is dropped on the main
   window's tab strip. Its spec (`__tests__/view-windows.spec.ts`) runs against a fake host.
-- `src/bun/windows/electrobun-host.ts` (removed in PR 2; `src/mainview/lib/tauri-windows.ts` replaces it) was the only Electrobun part: `BrowserWindow`, `Screen.getCursorScreenPoint()`,
+- `src/core/windows/electrobun-host.ts` (removed in PR 2; `src/mainview/lib/tauri-windows.ts` replaces it) was the only Electrobun part: `BrowserWindow`, `Screen.getCursorScreenPoint()`,
   `Screen.getMouseButtons()`, `Screen.getAllDisplays()`.
-- `src/bun/rpc.ts` `createRpc(windowRequests)` builds one RPC per window, so a request is answered knowing which window
+- `src/core/rpc.ts` `createRpc(windowRequests)` builds one RPC per window, so a request is answered knowing which window
   sent it. The requests and messages are typed in `src/shared/rpc.ts` (`WindowRequests`, `WindowMessages`).
 - `src/mainview/lib/bridge.ts` is the webview's side of the RPC, and `src/mainview/lib/windows.ts` the window feature.
   `canDetachViews()` is true only where `hasDesktopBackend()` is, which today means Electrobun.
@@ -241,7 +241,7 @@ described above. The feature is already on `main`, so Unstable users lose draggi
 
 ### Commit 2: `feat(mainview): run the backend in the webview through Tauri plugins`
 
-- **`src/mainview/lib/tauri-platform.ts`** builds a `BackendPlatform` (see `src/bun/backend.ts`):
+- **`src/mainview/lib/tauri-platform.ts`** builds a `BackendPlatform` (see `src/core/backend.ts`):
   - `fetch`: `(url, init) => rustFetch(url, { ...init, maxRedirections: 0, connectTimeout: 10_000 })`. reqwest would
     forward `X-Redmine-API-Key` to a new host on a redirect, so redirects are not followed; the client reports them
     as `RedmineMovedError`.
@@ -259,7 +259,7 @@ described above. The feature is already on `main`, so Unstable users lose draggi
 - **`vite.config.ts`:** `clearScreen: false`, `server: { port: 5173, strictPort: true }`; reword the `views://` comment.
 - **Tests:**
   - `tauri-platform.test.ts` with `vi.mock` of the `@tauri-apps/*` modules: the fetch options, the DataFs contract
-    (`src/bun/diagnostics/__tests__/data-fs.contract.ts`) against an in-memory fake of the plugin, `dataDir` with
+    (`src/core/diagnostics/__tests__/data-fs.contract.ts`) against an in-memory fake of the plugin, `dataDir` with
     and without the override (this replaces `paths.spec.ts`), and the environment mapping.
   - `api.test.ts`: the `isTauri` guard and the routing.
 
@@ -306,11 +306,11 @@ described above. The feature is already on `main`, so Unstable users lose draggi
 
 ### Commit 5: `chore: remove Electrobun`
 
-- Delete `src/bun/index.ts`, `src/bun/rpc.ts`, `src/bun/paths.ts`, `src/bun/__tests__/paths.spec.ts`,
+- Delete `src/core/index.ts`, `src/core/rpc.ts`, `src/core/paths.ts`, `src/core/__tests__/paths.spec.ts`,
   `src/shared/rpc.ts`, `electrobun.config.ts`, `scripts/release/build-electrobun.mjs`, `src/types/shims.d.ts` and `bun.lock`.
 - Remove the `build:electrobun` and `prebuild:electrobun` scripts.
 - Run `npm uninstall electrobun` from a clean `node_modules` and commit `package-lock.json` (this also drops `@types/bun`).
-- Move `src/bun/node-data-fs.ts` into `src/bun/diagnostics/__tests__/support/`.
+- Move `src/core/node-data-fs.ts` into `src/core/diagnostics/__tests__/support/`.
 - Reword `scripts/release/channels.mjs:6` and `scripts/release/write-build-info.mjs`.
 - `grep -ri electrobun --exclude-dir=node_modules .` must find nothing outside history.
 

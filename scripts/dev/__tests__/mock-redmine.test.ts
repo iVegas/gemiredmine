@@ -3,8 +3,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { API_KEY, ISSUE_COUNT, PASSWORD, USERNAME, createMockRedmine } from '../mock-redmine.mjs';
-import { RedmineApiError, RedmineClient, RedmineMovedError, type FetchLike } from '../../../src/bun/redmine/client';
-import { signInWithPassword } from '../../../src/bun/redmine/auth';
+import { RedmineApiError, RedmineClient, RedmineMovedError, type FetchLike } from '../../../src/core/redmine/client';
+import { signInWithPassword } from '../../../src/core/redmine/auth';
 
 // The real Redmine client and sign-in, talking to the mock over real HTTP.
 

@@ -4,7 +4,7 @@ import { get } from 'svelte/store';
 import LogEntryView from '../LogEntryView.svelte';
 import { redmineApi } from '../lib/api';
 import { activeView, openViews, resetViews, viewLabels } from '../lib/views';
-import type { RedmineTimeEntry } from '../../bun/redmine/types';
+import type { RedmineTimeEntry } from '../../core/redmine/types';
 
 vi.mock('../lib/api', () => ({
   redmineApi: { getLogEntry: vi.fn(), listTimeEntries: vi.fn(), listTimeActivities: vi.fn(), updateLogEntry: vi.fn() },

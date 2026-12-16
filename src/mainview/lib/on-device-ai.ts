@@ -5,7 +5,7 @@
 // What it cannot do is call the app's tools, so it answers from the conversation alone and never reads Redmine. The
 // settings screen says so where it is offered, and the system prompt below tells the model to say so too.
 
-import type { ChatMessage } from '../../bun/assistant/providers';
+import type { ChatMessage } from '../../core/assistant/providers';
 
 /** What the device says about its model. `missing` means this webview has no built-in model at all. */
 export type OnDeviceState = 'missing' | 'unavailable' | 'downloadable' | 'downloading' | 'available';

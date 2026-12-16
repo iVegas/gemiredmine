@@ -1,10 +1,10 @@
 // What the user interface asks of the backend: the Redmine calls and the developer preview.
 // The desktop shell answers over RPC (see rpc.ts); a backend that runs inside the webview
 // implements the same interface. Type-only imports keep this file free of runtime code.
-import type { RedmineIssue, RedmineIssueDetails, RedmineReference, RedmineTimeEntry, RedmineUser } from '../bun/redmine/types';
-import type { DevPreviewStatus, FeedbackResult } from '../bun/diagnostics/service';
-import type { FeedbackInput } from '../bun/diagnostics/feedback';
-import type { LogLevel } from '../bun/diagnostics/aggregator';
+import type { RedmineIssue, RedmineIssueDetails, RedmineReference, RedmineTimeEntry, RedmineUser } from '../core/redmine/types';
+import type { DevPreviewStatus, FeedbackResult } from '../core/diagnostics/service';
+import type { FeedbackInput } from '../core/diagnostics/feedback';
+import type { LogLevel } from '../core/diagnostics/aggregator';
 
 /** Identifies a Redmine server and the API key the webview holds for it. */
 export interface ServerAccess {
@@ -141,7 +141,7 @@ export interface CredentialOptions {
 
 import type { AgentSettings } from './agents';
 import type { AssistantKeySlot, AssistantProvider, AssistantSettings, SystemAiSetup } from './assistant';
-import type { LocalModelServer } from '../bun/assistant/discovery';
+import type { LocalModelServer } from '../core/assistant/discovery';
 import type { Proposal } from './proposals';
 
 export interface GemiBackend {

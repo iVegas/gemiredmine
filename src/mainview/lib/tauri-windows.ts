@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { availableMonitors, cursorPosition, getCurrentWindow, type Window } from '@tauri-apps/api/window';
-import type { AppWindow, ViewWindowsHost } from '../../bun/windows/view-windows';
+import type { AppWindow, ViewWindowsHost } from '../../core/windows/view-windows';
 import type { WindowMessages, WindowRequestHandlers } from '../../shared/window-contract';
 import { viewWindowHash, type Point, type Rect } from '../../shared/windows';
 import { MESSAGE_NAMES, MAIN_LABEL, sendMessage, viewLabel } from './window-transport';

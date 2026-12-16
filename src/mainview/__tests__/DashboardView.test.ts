@@ -6,7 +6,7 @@ import { redmineApi } from '../lib/api';
 import { monthBounds, toDateKey } from '../lib/calendar';
 import { openViews, activeView, resetViews } from '../lib/views';
 import { noteRedmineChange } from '../lib/data-changes';
-import type { RedmineIssue, RedmineTimeEntry } from '../../bun/redmine/types';
+import type { RedmineIssue, RedmineTimeEntry } from '../../core/redmine/types';
 
 vi.mock('../lib/api', () => ({
   redmineApi: {

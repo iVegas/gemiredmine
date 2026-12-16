@@ -8,9 +8,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { get, writable } from 'svelte/store';
-import { answerMcp } from '../../bun/mcp/protocol';
-import { MAX_WAITING_PROPOSALS, type McpHost, type McpServerInfo, type Proposal, type ProposalStatus } from '../../bun/mcp/host';
-import { runProposal } from '../../bun/mcp/proposals';
+import { answerMcp } from '../../core/mcp/protocol';
+import { MAX_WAITING_PROPOSALS, type McpHost, type McpServerInfo, type Proposal, type ProposalStatus } from '../../core/mcp/host';
+import { runProposal } from '../../core/mcp/proposals';
 import type { AgentSettings } from '../../shared/agents';
 import { buildInfo } from '../../shared/build-info.generated';
 import type { ServerAccess } from '../../shared/backend';

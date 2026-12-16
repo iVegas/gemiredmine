@@ -1,4 +1,4 @@
-import type { RedmineIssue, RedmineTimeEntry } from '../../bun/redmine/types';
+import type { RedmineIssue, RedmineTimeEntry } from '../../core/redmine/types';
 
 /** Weeks start on Monday. */
 export const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;

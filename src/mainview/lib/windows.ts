@@ -20,7 +20,7 @@ import {
 
 // A view tab dragged out of the main window opens in a window of its own, which shows only that
 // view. Dragging that window back over the main window's tab strip puts the view back in a tab.
-// The Bun side (src/bun/windows) follows the window drag; this module is the webview's side.
+// The Bun side (src/core/windows) follows the window drag; this module is the webview's side.
 
 /** Main window: views that have moved into windows of their own. */
 export const detachedViews = writable<ViewId[]>([]);

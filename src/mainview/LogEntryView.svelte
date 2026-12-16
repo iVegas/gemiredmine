@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ServerConnection } from './lib/store';
-  import type { RedmineTimeEntry } from '../bun/redmine/types';
+  import type { RedmineTimeEntry } from '../core/redmine/types';
   import type { TimeActivity } from '../shared/backend';
   import { redmineApi } from './lib/api';
   import { formatHours, parseHours } from './lib/calendar';

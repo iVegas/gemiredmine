@@ -1,8 +1,8 @@
 // The contract between the windows of the app: what a view window may ask of the main window, and
 // what the window layer tells a window's webview. Type-only imports keep this file free of runtime code.
-import type { LogEvent } from '../bun/diagnostics/aggregator';
-import type { FeedbackInput } from '../bun/diagnostics/feedback';
-import type { DevPreviewStatus, FeedbackResult } from '../bun/diagnostics/service';
+import type { LogEvent } from '../core/diagnostics/aggregator';
+import type { FeedbackInput } from '../core/diagnostics/feedback';
+import type { DevPreviewStatus, FeedbackResult } from '../core/diagnostics/service';
 import type { ProjectSelection, ServerConnection } from '../mainview/lib/store';
 import type { ViewId } from '../mainview/lib/views';
 import type { Point, Rect, TabEdges } from './windows';

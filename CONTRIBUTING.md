@@ -72,21 +72,21 @@ The release workflows read the secrets listed in [`RELEASE_POLICY.md`](./RELEASE
 ## Developer preview
 
 Canary, unstable and dev builds offer an opt-in developer preview in the About screen (off by
-default). Stable builds do not include it. The implementation lives in `src/bun/diagnostics/`, and
+default). Stable builds do not include it. The implementation lives in `src/core/diagnostics/`, and
 the webview panel in `src/mainview/components/DeveloperPreview.svelte`.
 
 ## The backend
 
-`src/bun/` holds the code that talks to Redmine and writes the developer preview's files. Its
+`src/core/` holds the code that talks to Redmine and writes the developer preview's files. Its
 requests and responses are described by `GemiBackend` in `src/shared/backend.ts`, and
-`createBackend` in `src/bun/backend.ts` implements it.
+`createBackend` in `src/core/backend.ts` implements it.
 
 `createBackend` uses no Node or Bun API, so that it can also run inside a webview. It gets what
 it needs from the platform it is given: an HTTP client, the file operations of `DataFs`, a way to
 open a link, and the machine's description. The desktop shell supplies them from Tauri's HTTP, file and opener
 plugins (`src/mainview/lib/tauri-platform.ts`), and `src/mainview/lib/bridge.ts` creates the backend. Tests that need
-a real folder use `src/bun/diagnostics/__tests__/support/node-data-fs.ts`. A test
-(`src/bun/__tests__/webview-safe.spec.ts`) fails when `node:` imports, `Buffer`, `process` or `Bun`
+a real folder use `src/core/diagnostics/__tests__/support/node-data-fs.ts`. A test
+(`src/core/__tests__/webview-safe.spec.ts`) fails when `node:` imports, `Buffer`, `process` or `Bun`
 appear in the files that have to stay portable. Put code that needs them next to `tauri-platform.ts`.
 
 ## Storage
@@ -96,10 +96,10 @@ folder the About screen names; `GEMIREDMINE_DATA_DIR` moves it). Today that is t
 the user added. It never holds an API key or a password: the user signs in again after a start. The history of the
 conversations with the language model goes in the same file, as new tables.
 
-- `src/bun/storage/` is portable like the rest of the backend. It needs only a `SqlDatabase` (`execute` and `select`).
+- `src/core/storage/` is portable like the rest of the backend. It needs only a `SqlDatabase` (`execute` and `select`).
   The desktop shell supplies one from Tauri's SQL plugin (`openDatabase` in `src/mainview/lib/tauri-platform.ts`) and the
-  tests from `node:sqlite` (`src/bun/storage/__tests__/support/node-sql-database.ts`).
-- **A change to the schema is a new entry in `MIGRATIONS`** (`src/bun/storage/migrations.ts`), never an edit to one that
+  tests from `node:sqlite` (`src/core/storage/__tests__/support/node-sql-database.ts`).
+- **A change to the schema is a new entry in `MIGRATIONS`** (`src/core/storage/migrations.ts`), never an edit to one that
   was released. Write each step so that it is harmless when it runs twice (`CREATE TABLE IF NOT EXISTS`): the database
   has no transaction across calls, so an app that is closed in the middle of a migration starts it again. A test runs
   every step twice. `ALTER TABLE ... ADD COLUMN` is not safe to run twice, so use `addColumn`, which looks first. The data of a newer version is refused (`StorageTooNewError`), and the app carries on without saving.
@@ -119,7 +119,7 @@ password is never kept. The Rust side (`src-tauri/src/credentials.rs`) reaches W
 - `src/mainview/lib/credentials.ts` keeps the store in line with the servers by following them, so no code that signs in, signs out or
   removes a server has to call the store: it sets `apiToken` and `remember`, and the rest follows. Keep it that way.
 - A server that rejects a key (401) is signed out by `expireSignIn` through the backend's `onUnauthorized`. Add a Redmine call by wrapping it in
-  `authorized(access, ...)` in `src/bun/backend.ts`, which is what tells the app.
+  `authorized(access, ...)` in `src/core/backend.ts`, which is what tells the app.
 - Every call to the store may wait, or hang (a locked keyring, a Secret Service that never answers), so nothing waits for it without a limit, and
   a failure is told in the banner, never thrown at the user. Nothing is deleted from the store that is not known to be there.
 - `docs/tauri-migration/keyring-rig/rig.sh` runs the app against a real keyring on Linux.

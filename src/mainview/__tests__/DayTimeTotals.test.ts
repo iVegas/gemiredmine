@@ -4,7 +4,7 @@ import DayTimeTotals from '../components/DayTimeTotals.svelte';
 import { redmineApi } from '../lib/api';
 import { noteRedmineChange } from '../lib/data-changes';
 import { formatDueDate } from '../lib/todo';
-import type { RedmineTimeEntry } from '../../bun/redmine/types';
+import type { RedmineTimeEntry } from '../../core/redmine/types';
 
 vi.mock('../lib/api', () => ({
   redmineApi: {

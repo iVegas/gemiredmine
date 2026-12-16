@@ -1,7 +1,7 @@
 <script lang="ts">
   import CalendarPreview from './components/CalendarPreview.svelte';
   import TodoPreview from './components/TodoPreview.svelte';
-  import type { RedmineReference } from '../bun/redmine/types';
+  import type { RedmineReference } from '../core/redmine/types';
   import type { ServerConnection } from './lib/store';
 
   export let server: ServerConnection;

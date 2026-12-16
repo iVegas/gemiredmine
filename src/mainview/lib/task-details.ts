@@ -1,5 +1,5 @@
 import type { HistoryNames } from '../../shared/backend';
-import type { RedmineCustomFieldValue, RedmineJournal, RedmineJournalDetail, RedmineRelation } from '../../bun/redmine/types';
+import type { RedmineCustomFieldValue, RedmineJournal, RedmineJournalDetail, RedmineRelation } from '../../core/redmine/types';
 import { isHttpUrl } from './url';
 
 // What the views of a task and of a log entry show, worked out from what Redmine sends. The views only lay it out.

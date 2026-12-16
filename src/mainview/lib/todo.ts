@@ -1,4 +1,4 @@
-import type { RedmineIssue, RedmineReference } from '../../bun/redmine/types';
+import type { RedmineIssue, RedmineReference } from '../../core/redmine/types';
 import { toDateKey } from './calendar';
 
 export interface PriorityGroup {

@@ -2,7 +2,7 @@
   // The project the views show. "All projects" is the default: every project the user takes part in on the server.
   // The list is the projects the user is a member of there. The choice is shared with every window (see windows.ts).
   import { get } from 'svelte/store';
-  import type { RedmineReference } from '../bun/redmine/types';
+  import type { RedmineReference } from '../core/redmine/types';
   import { redmineApi } from './lib/api';
   import { activeProject, activeServer, projectSelection, selectProject } from './lib/store';
 
