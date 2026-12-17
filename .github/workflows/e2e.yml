@@ -153,7 +153,12 @@ jobs:
             cargo install tauri-driver --version 2.2.0 --locked
           }
           $driver = scripts/e2e/windows-driver.ps1 -Destination "$env:RUNNER_TEMP\msedgedriver"
-          "E2E_NATIVE_DRIVER=$driver" >> $env:GITHUB_ENV
+          # tauri-driver starts the native driver with no arguments of its own, so a wrapper adds a verbose log next to
+          # the test logs. tauri-driver ends it through a job object, which takes msedgedriver with it.
+          $wrapper = Join-Path (Split-Path $driver) 'msedgedriver-logged.cmd'
+          $log = '${{ github.workspace }}\.e2e\out\windows\msedgedriver.log'
+          "@`"$driver`" --verbose --append-log `"--log-path=$log`" %*" | Set-Content -Encoding ascii $wrapper
+          "E2E_NATIVE_DRIVER=$wrapper" >> $env:GITHUB_ENV
 
       - name: Run the tests
         shell: pwsh
@@ -161,6 +166,15 @@ jobs:
           E2E_APP: ${{ github.workspace }}\src-tauri\target\release\Gemiredmine-Unstable.exe
           E2E_OUT: ${{ github.workspace }}\.e2e\out\windows
         run: npx wdio run e2e/wdio.conf.ts
+
+      - name: Show where WebView2 kept its data
+        # msedgedriver attaches through the DevToolsActivePort file that WebView2 writes in its data folder.
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path $env:LOCALAPPDATA, $env:TEMP -Recurse -Force -ErrorAction SilentlyContinue `
+            -Include DevToolsActivePort, EBWebView | ForEach-Object FullName
+          Get-ChildItem Env: | Where-Object Name -like 'WEBVIEW2*' | Format-Table -AutoSize
 
       - name: Keep the logs and screenshots
         if: failure()
