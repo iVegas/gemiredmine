@@ -273,7 +273,10 @@ fn mcp_respond(mcp: tauri::State<'_, Arc<McpState>>, id: u64, body: String) -> R
 
 /// Opens the main window from its entry in the configuration, which has `create: false` so that it is made here: in a
 /// WebDriver session on Windows it takes over the driver's browser arguments and data folder (automation.rs).
-fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
+fn create_main_window(
+    app: &tauri::App,
+    #[cfg_attr(not(windows), allow(unused_variables))] webdriver: automation::WebDriverSettings,
+) -> tauri::Result<()> {
     let config = app
         .config()
         .app
@@ -285,12 +288,11 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
     let builder = tauri::WebviewWindowBuilder::from_config(app, &config)?;
     #[cfg(windows)]
     let builder = {
-        let settings = automation::settings();
-        let builder = match settings.browser_arguments {
+        let builder = match webdriver.browser_arguments {
             Some(arguments) => builder.additional_browser_args(&arguments),
             None => builder,
         };
-        match settings.user_data_folder {
+        match webdriver.user_data_folder {
             Some(folder) => builder.data_directory(folder),
             None => builder,
         }
@@ -319,6 +321,11 @@ fn primary_button_down(window: tauri::WebviewWindow) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before Tauri starts any thread (automation.rs).
+    #[cfg(windows)]
+    let webdriver = automation::take_settings();
+    #[cfg(not(windows))]
+    let webdriver = automation::WebDriverSettings::default();
     let builder = tauri::Builder::default();
     // One copy of the app runs per channel. This plugin has to be the first, so that a second copy hands over and
     // ends before it opens anything. The channels have their own identifiers, so they still run side by side.
@@ -354,7 +361,7 @@ pub fn run() {
                 window.app_handle().exit(0);
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
             // The keys are kept per channel: the identifier names the service in the credential store.
             let service = app.config().identifier.clone();
             app.manage(Arc::new(credentials::Credentials::new(
@@ -362,7 +369,7 @@ pub fn run() {
                 credentials::native_store,
             )));
             app.manage(Arc::new(McpState::new()));
-            create_main_window(app)?;
+            create_main_window(app, webdriver)?;
             // The capability files scope file access to the channel's own data folder. A folder chosen
             // with GEMIREDMINE_DATA_DIR is outside it, so allow that one explicitly.
             if let Some(dir) = data_dir_override() {

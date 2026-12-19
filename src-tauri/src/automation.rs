@@ -1,10 +1,14 @@
 //! What a WebDriver session on Windows needs from the main window.
 //!
 //! msedgedriver starts the app and gives WebView2 its debugging port and data folder through two environment
-//! variables. WebView2 ignores them when the app passes browser arguments of its own, which wry always does, and an
-//! app that runs elevated (as on GitHub's Windows runners) ignores them since WebView2 150 in any case. So in a
-//! WebDriver session the app reads them itself and hands them to WebView2 through its options. tauri-driver marks the
-//! session with `TAURI_WEBVIEW_AUTOMATION=true`; without it nothing changes.
+//! variables. WebView2 ignores the browser arguments in the variable when the app passes arguments of its own, which
+//! wry always does, so the port never opens and msedgedriver finds no `DevToolsActivePort` file. On GitHub's Windows
+//! runners it did take the data folder from the other variable. So in a WebDriver session the app reads both itself
+//! and hands them to the main window's WebView2 through its options. tauri-driver marks the session with
+//! `TAURI_WEBVIEW_AUTOMATION=true`; without it nothing changes.
+
+// Only Windows reads these; the tests run everywhere.
+#![cfg_attr(not(windows), allow(dead_code))]
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -18,7 +22,6 @@ const USER_DATA_FOLDER: &str = "WEBVIEW2_USER_DATA_FOLDER";
 
 /// The browser arguments and data folder that the main webview takes over from the WebDriver session.
 #[derive(Debug, Default, PartialEq, Eq)]
-#[cfg_attr(not(windows), allow(dead_code))]
 pub struct WebDriverSettings {
     pub browser_arguments: Option<String>,
     pub user_data_folder: Option<PathBuf>,
@@ -41,14 +44,25 @@ pub fn settings_from(
     }
 }
 
-/// The settings to forward in this process.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub fn settings() -> WebDriverSettings {
-    settings_from(
+/// Takes the settings to forward out of this process's environment. Call it first thing, while the app has one thread.
+///
+/// Every later webview would read the folder from the environment too, but with the app's own browser arguments.
+/// WebView2 refuses a second set of arguments for a data folder that is in use, so view windows would fail to open.
+/// Without the variables they keep Tauri's defaults and a data folder of their own; only the main window is driven.
+pub fn take_settings() -> WebDriverSettings {
+    let settings = settings_from(
         std::env::var_os(AUTOMATION),
         std::env::var_os(BROWSER_ARGUMENTS),
         std::env::var_os(USER_DATA_FOLDER),
-    )
+    );
+    if settings != WebDriverSettings::default() {
+        // SAFETY: run() calls this before it starts Tauri, so no other thread reads the environment yet.
+        unsafe {
+            std::env::remove_var(BROWSER_ARGUMENTS);
+            std::env::remove_var(USER_DATA_FOLDER);
+        }
+    }
+    settings
 }
 
 #[cfg(test)]
