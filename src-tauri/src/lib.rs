@@ -5,6 +5,7 @@
 //! unit tests and the Android build reach it.
 
 mod ai_setup;
+mod automation;
 mod credentials;
 mod mcp;
 mod microphone;
@@ -270,6 +271,34 @@ fn mcp_respond(mcp: tauri::State<'_, Arc<McpState>>, id: u64, body: String) -> R
     }
 }
 
+/// Opens the main window from its entry in the configuration, which has `create: false` so that it is made here: in a
+/// WebDriver session on Windows it takes over the driver's browser arguments and data folder (automation.rs).
+fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .cloned()
+        .ok_or_else(|| tauri::Error::WindowNotFound)?;
+    let builder = tauri::WebviewWindowBuilder::from_config(app, &config)?;
+    #[cfg(windows)]
+    let builder = {
+        let settings = automation::settings();
+        let builder = match settings.browser_arguments {
+            Some(arguments) => builder.additional_browser_args(&arguments),
+            None => builder,
+        };
+        match settings.user_data_folder {
+            Some(folder) => builder.data_directory(folder),
+            None => builder,
+        }
+    };
+    builder.build()?;
+    Ok(())
+}
+
 /// Brings the main window forward, for a second start of the app.
 #[cfg(desktop)]
 fn show_main_window(app: &tauri::AppHandle) {
@@ -333,6 +362,7 @@ pub fn run() {
                 credentials::native_store,
             )));
             app.manage(Arc::new(McpState::new()));
+            create_main_window(app)?;
             // The capability files scope file access to the channel's own data folder. A folder chosen
             // with GEMIREDMINE_DATA_DIR is outside it, so allow that one explicitly.
             if let Some(dir) = data_dir_override() {
