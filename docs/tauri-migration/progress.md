@@ -3,7 +3,7 @@
 **Start here.** This file says what is done, what is next, and how to check it. The reasoning and the full
 specification of the remaining work are in [`plan.md`](./plan.md).
 
-*Last updated 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
+*Last updated 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
 
 **Keep this file current.** Whoever does a step updates this file in the same pull request: the status table, the
 commit SHAs, anything that went differently from the plan, and what you learned about the environment. Put a decision
@@ -26,7 +26,8 @@ that changes in `plan.md`, with the reason.
 | What the assistant knows before it answers | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's request of 2026-10-28. See "The assistant is told what the app is showing" below |
 | The obvious things the assistant was still asking for | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's screenshot of 2026-10-29. See "One server is no choice at all" below |
 | PR 3a: rename `src/bun` to `src/core` | **implemented** | | Branch `claude/magical-edison-xa1bit`. One `refactor:` commit; tests (97 files, 1294) and `tsc` clean on dev and canary. `CHANNEL=stable npm test` fails before any test, because `package.json` is `1.0.0-rc.1` since the canary bump (not from the rename) |
-| PR 3b: end-to-end tests in containers | **implemented** (Linux run here; Windows written, not run) | | Branch `claude/magical-edison-xa1bit`. Five spec files, ten tests; all pass on Ubuntu 22.04 and Fedora 45, each under weston and mutter. G5 and G6 are not in it yet. See "PR 3b: end-to-end tests" |
+| PR 3b: end-to-end tests in containers | **merged** (pull request #57) | | Five spec files, ten tests; all pass on Ubuntu 22.04 and Fedora 45, each under weston and mutter, and on Windows since the fix below. G5 and G6 are not in it yet. See "PR 3b: end-to-end tests" |
+| WebDriver on Windows | **implemented** | | Branch `claude/e2e-windows-179754742824492`. The first full run failed every Windows session; the app now hands msedgedriver's settings to WebView2. See "The first full end-to-end run" |
 | Android on Tauri, retire Capacitor | **started: groundwork** | | Outline in `plan.md`. Done here: `android` in `PLATFORMS` and `BuildInfo`, About text, no window layer on Android (`isAndroidWebview`). **Not done, and not possible in this sandbox:** `tauri android init` (needs the Android SDK), the NDK build of `ring`, the APK. See "Android" below |
 
 PR 0 and PR 1 were one pull request on `claude/elegant-fermi-u669ds` (pull request #20, merged as `648fe5b`). Test suite: 35 files and 233
@@ -887,11 +888,44 @@ Wayland, with no X server. How to run them is under "Recipes", "End-to-end tests
 - `npm test` (98 files, 1302 tests) and `npm run typecheck` (which now covers `e2e/` too).
 
 **Not verified**
-- **The Windows job** has never run: the WebView2 version lookup, the msedgedriver download, `tauri-driver` with
-  it, and the specs on WebView2 and Credential Manager.
+- ~~**The Windows job** has never run.~~ It has; see "The first full end-to-end run".
 - **Any of the new workflows on GitHub:** the GHCR login and pull, building an image inside a job, the caches, and
-  the canary's wait.
+  the canary's wait. *Since then: pull request #57's `e2e` check built the image and passed, `build-images.yml`
+  published both images on `main`, and `e2e.yml` ran in full. The canary's wait has not run.*
 - **`image.sh`'s fallback that builds an image** was not run here; the images were built by hand.
+
+## The first full end-to-end run, and WebDriver on Windows (2026-12-19)
+
+`e2e.yml`, started by hand on `main` after pull request #57: the four Linux configurations passed, and **every Windows
+session failed** after 60 s with "session not created: DevToolsActivePort file doesn't exist". msedgedriver matched the
+runner's WebView2 (158.0.4370.61), and the app did start (each spec wrote its database).
+
+**Cause.** msedgedriver hands WebView2 its debugging port (`--remote-debugging-port=0`) in
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and its data folder in `WEBVIEW2_USER_DATA_FOLDER`. wry always passes browser
+arguments of its own, and WebView2 then ignores the variable's: the port never opens. Other Tauri projects report the
+same on GitHub's Windows runners (actions/runner-images#14738). The data folder variable was honoured: no `EBWebView`
+folder appeared under `%LOCALAPPDATA%`.
+
+**Fix** (`src-tauri/src/automation.rs`):
+- The main window has `create: false` in the configuration (`tauri.conf.json`, `tauri-config.mjs`), and `setup` opens
+  it from that entry (`create_main_window`).
+- On Windows, when `TAURI_WEBVIEW_AUTOMATION=true` (tauri-driver sets it), the app reads both variables at start,
+  **removes them from its environment**, and gives them to the main window through `additional_browser_args` and
+  `data_directory`. Without the variable nothing changes.
+- Removing them matters: with only the first step, the view window opened in msedgedriver's data folder with the app's
+  own arguments, and WebView2 refuses a second set of arguments for a folder in use. `view-window` failed on Windows.
+  View windows now keep Tauri's defaults and their own data folder; only the main window is driven anyway.
+- The Windows job writes a verbose msedgedriver log to its artifact (`msedgedriver.log`, through a `.cmd` wrapper) and,
+  on failure, lists where WebView2 kept its data.
+
+**Verified**
+- `e2e.yml` on the branch: all six jobs pass; Windows runs ten of ten tests in about a minute.
+- Ubuntu 22.04 + weston here, `npm test` (98 files, 1302 tests), the crate's tests (50, with three for
+  `automation.rs`) and clippy in the Ubuntu image. The Windows-only lines compile only on the runner.
+
+**Not verified**
+- The released app is unchanged in behaviour, as far as tests show: the main window now comes from `setup` instead of
+  Tauri's own start-up. The Windows and Linux smoke tests of the build workflows did not run on this branch.
 
 ## Before: land PR 2, then PR 2b (done)
 
