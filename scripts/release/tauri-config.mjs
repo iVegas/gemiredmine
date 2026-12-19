@@ -12,9 +12,10 @@ import { bundlePackaging } from './packaging.mjs';
 
 /**
  * The size of the main window, as before the move to Tauri. The app takes no files dropped on it, and Tauri's
- * handling of them would stop a view's tab being dragged into this window from another one (on Windows).
+ * handling of them would stop a view's tab being dragged into this window from another one (on Windows). The shell
+ * opens it itself (`create: false`), so that a WebDriver session on Windows can reach it (src-tauri/src/automation.rs).
  */
-const MAIN_WINDOW = Object.freeze({ label: 'main', width: 1024, height: 768, dragDropEnabled: false });
+const MAIN_WINDOW = Object.freeze({ label: 'main', create: false, width: 1024, height: 768, dragDropEnabled: false });
 
 /**
  * The capabilities of every channel: the backend in each window, the main window's own, the view windows', and the

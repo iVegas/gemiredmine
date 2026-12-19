@@ -50,7 +50,7 @@ describe.each(Object.entries(CHANNELS))('tauriChannelConfig for %s', (channel, c
 
   it('describes the whole main window, because arrays are replaced whole', () => {
     expect(overlay.app.windows).toEqual([
-      { label: 'main', title: channelConfig.productName, width: 1024, height: 768, dragDropEnabled: false },
+      { label: 'main', create: false, title: channelConfig.productName, width: 1024, height: 768, dragDropEnabled: false },
     ]);
   });
 
