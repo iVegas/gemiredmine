@@ -931,10 +931,19 @@ runs: the pull request check, the Linux matrix and Windows.
 - The MSIX case, where Windows may redirect `%LOCALAPPDATA%` for a packaged app, is G5's: the suite runs the
   unpackaged executable.
 
-**Verified here**
-- Ubuntu 22.04 under weston and under mutter: six spec files, fifteen tests, all pass.
+**Verified**
+- Here: Ubuntu 22.04 under weston and under mutter, six spec files, fifteen tests, all pass.
+- `e2e.yml` on the branch: all six jobs pass. On Windows the spec finds the folder in `%LOCALAPPDATA%`.
 - **Mutation:** with the folder written under another channel's name, four of the five G6 tests fail.
 - `npm test` (99 files) and `npm run typecheck`.
+
+**Findings**
+- **On Windows the marker error first never reached the log.** The spec threw it from WebDriver's script; WebView2
+  can hide such an error's message ("Script error."), WebKitGTK does not. The spec now sends the `error` event
+  itself, and Windows passes.
+- **Once, `restart` waited more than 20 s for the welcome screen on Windows** (it appeared later, as the screenshot
+  showed). The next run took 4 s. Nothing in this change touches it; not explained. If it comes back, look at the
+  start-up path before raising the timeout.
 
 ## The first full end-to-end run, and WebDriver on Windows (2026-12-19)
 
