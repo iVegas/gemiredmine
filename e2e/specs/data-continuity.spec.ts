@@ -48,12 +48,10 @@ describe('a data folder from the Electrobun era', () => {
 
   it('rotates those logs when it writes the next entry', async () => {
     // An uncaught error in the webview is recorded (src/mainview/lib/diagnostics.ts); turning the preview off writes it.
+    // Sent directly: WebView2 can hide the message of an error thrown by WebDriver's script ("Script error.").
     await browser.execute((marker: string) => {
-      setTimeout(() => {
-        throw new Error(marker);
-      });
+      window.dispatchEvent(new ErrorEvent('error', { message: marker }));
     }, MARKER);
-    await browser.pause(500);
     await previewSwitch().click();
     await expect(previewSwitch()).toHaveAttribute('aria-checked', 'false');
 
