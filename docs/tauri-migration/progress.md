@@ -3,7 +3,7 @@
 **Start here.** This file says what is done, what is next, and how to check it. The reasoning and the full
 specification of the remaining work are in [`plan.md`](./plan.md).
 
-*Last updated 2026-12-21 (quieter end-to-end logs; see "Quieter end-to-end logs"). Before: 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
+*Last updated 2026-12-21 (quieter end-to-end logs; see "Quieter end-to-end logs"). Before: 2026-12-20 (gate G6 as an end-to-end spec; see "Gate G6: an Electrobun-era data folder"). Before: 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
 
 **Keep this file current.** Whoever does a step updates this file in the same pull request: the status table, the
 commit SHAs, anything that went differently from the plan, and what you learned about the environment. Put a decision
@@ -27,8 +27,9 @@ that changes in `plan.md`, with the reason.
 | The obvious things the assistant was still asking for | **implemented** | | Branch `ccr-d8f0472d-l5mxth`, after the owner's screenshot of 2026-10-29. See "One server is no choice at all" below |
 | PR 3a: rename `src/bun` to `src/core` | **implemented** | | Branch `claude/magical-edison-xa1bit`. One `refactor:` commit; tests (97 files, 1294) and `tsc` clean on dev and canary. `CHANNEL=stable npm test` fails before any test, because `package.json` is `1.0.0-rc.1` since the canary bump (not from the rename) |
 | PR 3b: end-to-end tests in containers | **merged** (pull request #57) | | Five spec files, ten tests; all pass on Ubuntu 22.04 and Fedora 45, each under weston and mutter, and on Windows since the fix below. G5 and G6 are not in it yet. See "PR 3b: end-to-end tests" |
-| WebDriver on Windows | **implemented** | | Branch `claude/e2e-windows-179754742824492`. The first full run failed every Windows session; the app now hands msedgedriver's settings to WebView2. See "The first full end-to-end run" |
-| Quieter end-to-end logs | **implemented** | | Branch `claude/e2e-quiet-logs-179785630420594`. A seat for headless weston, and the accessibility bus on Ubuntu. See "Quieter end-to-end logs" |
+| WebDriver on Windows | **merged** (pull request #58) | | Branch `claude/e2e-windows-179754742824492`. The first full run failed every Windows session; the app now hands msedgedriver's settings to WebView2. See "The first full end-to-end run" |
+| Gate G6: Electrobun-era data folder | **implemented** | | Branch `claude/e2e-g6-179780004019903`. A sixth spec file, `data-continuity`. See "Gate G6: an Electrobun-era data folder" |
+| Quieter end-to-end logs | **merged** (pull request #60) | | Branch `claude/e2e-quiet-logs-179785630420594`. A seat for headless weston, and the accessibility bus on Ubuntu. See "Quieter end-to-end logs" |
 | Android on Tauri, retire Capacitor | **started: groundwork** | | Outline in `plan.md`. Done here: `android` in `PLATFORMS` and `BuildInfo`, About text, no window layer on Android (`isAndroidWebview`). **Not done, and not possible in this sandbox:** `tauri android init` (needs the Android SDK), the NDK build of `ring`, the APK. See "Android" below |
 
 PR 0 and PR 1 were one pull request on `claude/elegant-fermi-u669ds` (pull request #20, merged as `648fe5b`). Test suite: 35 files and 233
@@ -894,6 +895,46 @@ Wayland, with no X server. How to run them is under "Recipes", "End-to-end tests
   the canary's wait. *Since then: pull request #57's `e2e` check built the image and passed, `build-images.yml`
   published both images on `main`, and `e2e.yml` ran in full. The canary's wait has not run.*
 - **`image.sh`'s fallback that builds an image** was not run here; the images were built by hand.
+
+## Gate G6: an Electrobun-era data folder (2026-12-20)
+
+G6 (`plan.md`, "Gates") is now the end-to-end spec `e2e/specs/data-continuity.spec.ts`, on every configuration the suite
+runs: the pull request check, the Linux matrix and Windows.
+
+**What was built**
+- **`e2e/support/electrobun-folder.ts`** writes the developer preview folder that an Electrobun build of the unstable
+  channel left: `settings.json` with the preview on; `logs/diagnostics.jsonl`, `.1` and `.2`, each just under the
+  512 KiB at which the store rotates, so the next write rotates them; twelve `feedback/feedback-*.md` reports whose
+  Runtime line names Bun; folders 0700 and files 0600. The formats are those the golden snapshot
+  (`data-dir.golden.spec.ts`) pins. It is generated, the same on every run, rather than committed: 1.5 MB of logs.
+- **Where it goes:** where a user's copy would be, found by the app's default lookup, **without
+  `GEMIREDMINE_DATA_DIR`**: `$XDG_DATA_HOME/gemiredmine-unstable` on Linux (the spec's own `XDG_DATA_HOME`), and
+  `%LOCALAPPDATA%\gemiredmine-unstable` on a Windows CI runner. On a developer's Windows computer the spec keeps the
+  variable, so it never replaces their folder (`e2e/support/env.ts`). `wdio.conf.ts` writes it before the app starts.
+- **The spec** signs in (a fresh database: Electrobun kept servers in memory), opens About and checks that:
+  - the preview is on, and its folder is that one;
+  - "Stored log" is the size of the three files (the panel's own format, `1535.8 KB`), so `logBytes` matches;
+  - after an uncaught webview error and turning the preview off (which writes the entry), the files moved along by
+    one: `.2` holds the old `.1`, `.1` the old current file, and the current file the new entry; still three files;
+  - the twelve reports are there, byte for byte;
+  - the setting survives a restart.
+- **`scripts/e2e/__tests__/electrobun-folder.test.ts`** ties the folder to the app: the rotation size is
+  `DEFAULT_ROTATION`'s, the folder name is the unstable channel's (`channels.mjs`), and the app's own
+  `DiagnosticsStore` counts the files and rotates them on its next write.
+- The root `tsconfig.json` now checks the plain Node helpers of `e2e/support`, so that unit test can import them;
+  the WebdriverIO files stay in `e2e/tsconfig.json`.
+
+**Where it differs from the plan**
+- The folder is a faithful copy of the format, not one taken from a real Electrobun install. What makes it
+  Electrobun's is the format, which the golden snapshot has held unchanged since PR 0. The upgrade of a real install
+  from Electrobun stays the one manual check before the first stable release (G5).
+- The MSIX case, where Windows may redirect `%LOCALAPPDATA%` for a packaged app, is G5's: the suite runs the
+  unpackaged executable.
+
+**Verified here**
+- Ubuntu 22.04 under weston and under mutter: six spec files, fifteen tests, all pass.
+- **Mutation:** with the folder written under another channel's name, four of the five G6 tests fail.
+- `npm test` (99 files) and `npm run typecheck`.
 
 ## The first full end-to-end run, and WebDriver on Windows (2026-12-19)
 

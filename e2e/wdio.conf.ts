@@ -10,7 +10,8 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { connect } from 'node:net';
 import { basename, join, resolve } from 'node:path';
 import { browser } from '@wdio/globals';
-import { MOCK_PORT, appEnvironmentFor, dataHomeFor } from './support/env.ts';
+import { writeElectrobunFolder } from './support/electrobun-folder.ts';
+import { MOCK_PORT, appDataDirFor, appEnvironmentFor, dataHomeFor } from './support/env.ts';
 
 const app = process.env.E2E_APP;
 if (!app) throw new Error('Set E2E_APP to the executable to test.');
@@ -53,6 +54,7 @@ export const config: WebdriverIO.Config = {
     './specs/single-instance.spec.ts',
     './specs/detail-tabs.spec.ts',
     './specs/view-window.spec.ts',
+    './specs/data-continuity.spec.ts',
   ],
   maxInstances: 1,
   hostname: '127.0.0.1',
@@ -89,6 +91,10 @@ export const config: WebdriverIO.Config = {
     const dataHome = dataHomeFor(spec);
     rmSync(dataHome, { recursive: true, force: true });
     mkdirSync(dataHome, { recursive: true });
+    // On a Windows runner a spec's app folder can be outside dataHome (support/env.ts).
+    rmSync(appDataDirFor(spec), { recursive: true, force: true });
+    // Gate G6: the app starts on the folder an Electrobun build left behind.
+    if (spec === 'data-continuity.spec.ts') writeElectrobunFolder(appDataDirFor(spec));
     const args = process.env.E2E_NATIVE_DRIVER ? ['--native-driver', process.env.E2E_NATIVE_DRIVER] : [];
     driver = spawn(process.env.TAURI_DRIVER ?? 'tauri-driver', args, {
       env: { ...appEnvironmentFor(spec), TAURI_WEBVIEW_AUTOMATION: 'true' },
