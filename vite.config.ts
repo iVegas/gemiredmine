@@ -1,9 +1,11 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  plugins: [svelte(), tailwindcss()],
+  // The config is at the repository root, which is not Vite's root, so it has to be named.
+  plugins: [svelte({ configFile: fileURLToPath(new URL('./svelte.config.js', import.meta.url)) }), tailwindcss()],
   root: 'src/mainview',
   // Relative asset URLs, so the build works from any origin the shell serves it from.
   base: './',

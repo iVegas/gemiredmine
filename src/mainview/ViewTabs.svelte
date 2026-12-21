@@ -283,9 +283,11 @@
   on:resize={() => report()}
 />
 
+<!-- Focusable from code only: the tabs themselves are the stops of the Tab key. -->
 <div
   role="tablist"
   aria-label="Views"
+  tabindex="-1"
   class="flex min-w-0 flex-1 items-end gap-1 overflow-x-auto"
   bind:this={strip}
   data-tauri-drag-region={movable ? undefined : ''}
