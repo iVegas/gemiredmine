@@ -34,8 +34,9 @@ start_compositor() {
   export WAYLAND_DISPLAY=wayland-e2e
   case "$compositor" in
     weston)
+      # The headless backend has no seat of its own; the image's module adds one (docker/e2e/*.Dockerfile).
       weston --backend=headless-backend.so --use-pixman --socket="$WAYLAND_DISPLAY" --width=1280 --height=900 \
-        --idle-time=0 > "$E2E_OUT/compositor.log" 2>&1 &
+        --idle-time=0 --modules=/usr/local/lib/e2e/e2e-seat.so > "$E2E_OUT/compositor.log" 2>&1 &
       ;;
     mutter)
       mutter --headless --wayland --no-x11 --virtual-monitor 1280x900 --wayland-display="$WAYLAND_DISPLAY" \

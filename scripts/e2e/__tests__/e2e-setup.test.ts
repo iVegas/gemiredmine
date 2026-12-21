@@ -18,6 +18,14 @@ const runScript = read('scripts', 'e2e', 'run.sh');
 const pinnedRust = /channel = "([^"]+)"/.exec(read('rust-toolchain.toml'))?.[1];
 
 describe('the end-to-end setup', () => {
+  it('gives weston the same seat module in both images, and loads it', () => {
+    const source = /COPY <<'EOF' \/usr\/local\/src\/e2e-seat\.c\n([\s\S]*?)\nEOF\n/;
+    const module = (dockerfile: string) => source.exec(dockerfile)?.[1];
+    expect(module(dockerfiles['ubuntu-22.04'])).toContain('wet_module_init');
+    expect(module(dockerfiles.fedora)).toBe(module(dockerfiles['ubuntu-22.04']));
+    expect(read('scripts', 'e2e', 'in-container.sh')).toContain('--modules=/usr/local/lib/e2e/e2e-seat.so');
+  });
+
   it('builds with the Rust release that rust-toolchain.toml pins', () => {
     expect(pinnedRust).toBeDefined();
     expect(/ARG RUST_VERSION=(\S+)/.exec(dockerfiles['ubuntu-22.04'])?.[1]).toBe(pinnedRust);
