@@ -94,10 +94,11 @@
 
 <svelte:window on:pointermove={moveDrag} on:pointerup={endDrag} on:pointercancel={endDrag} />
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section
+<!-- Focusable from code only, as a dialog's container is; its keys work while focus is inside. -->
+<div
   bind:this={root}
   role="dialog"
+  tabindex="-1"
   aria-modal="false"
   aria-label="Assistant: {chat.title}"
   class="fixed z-40 flex max-w-[calc(100vw-1rem)] flex-col rounded-t-xl border border-gray-200 bg-white shadow-2xl"
@@ -188,5 +189,5 @@
   <div class="flex min-h-0 flex-1 flex-col p-3 {open ? '' : 'hidden'}">
     <AssistantChat {chat} compact idPrefix="assistant-{chat.id}" />
   </div>
-</section>
+</div>
 
