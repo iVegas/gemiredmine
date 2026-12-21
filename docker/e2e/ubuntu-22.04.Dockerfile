@@ -1,7 +1,8 @@
 # The end-to-end test environment on Ubuntu 22.04, the oldest system the app supports. It builds the app (the same
 # glibc floor as the release build) and drives it: WebKitWebDriver and tauri-driver, a headless Wayland compositor
-# (weston or mutter), a D-Bus session with GNOME Keyring for the saved sign-ins, and Node for WebdriverIO and the mock
-# Redmine. scripts/e2e/run.sh starts a container from it; CI pulls the published copy (scripts/release/image-tags.sh).
+# (weston or mutter), a D-Bus session with GNOME Keyring for the saved sign-ins and the accessibility bus that GTK
+# looks for (at-spi2-core, as Fedora has it), and Node for WebdriverIO and the mock Redmine. scripts/e2e/run.sh starts
+# a container from it; CI pulls the published copy (scripts/release/image-tags.sh).
 #
 #   docker build -f docker/e2e/ubuntu-22.04.Dockerfile -t gemiredmine-e2e-ubuntu-22.04 .
 #
@@ -19,7 +20,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl git file pkg-config build-essential \
       libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
-      webkit2gtk-driver weston mutter gnome-keyring libsecret-tools dbus dbus-x11 \
+      webkit2gtk-driver weston libweston-9-dev mutter gnome-keyring libsecret-tools dbus dbus-x11 \
+      at-spi2-core \
       fonts-dejavu-core procps \
  && rm -rf /var/lib/apt/lists/*
 
@@ -27,6 +29,40 @@ RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -f /run/secrets/extra_ca ]; then \
       cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates; \
     fi
+
+# A seat for weston's headless backend, which has none: GTK asks the default seat for its keyboard and logs a critical
+# assertion each time there is no seat. scripts/e2e/in-container.sh loads it with --modules. The Ubuntu and Fedora
+# Dockerfiles carry the same source (e2e-setup.test.ts checks that they agree), so each image is built from its
+# Dockerfile alone.
+COPY <<'EOF' /usr/local/src/e2e-seat.c
+/* Gives weston's headless backend a seat with a keyboard and a pointer, as a desktop session has. */
+#include <stdlib.h>
+#include <libweston/libweston.h>
+
+/* Exported by libweston, but declared only in its internal header (libweston-internal.h). */
+void weston_seat_init(struct weston_seat *seat, struct weston_compositor *compositor, const char *name);
+int weston_seat_init_keyboard(struct weston_seat *seat, struct xkb_keymap *keymap);
+/* Returns void in weston 9 and int in later versions; the result is not used. */
+void weston_seat_init_pointer(struct weston_seat *seat);
+
+WL_EXPORT int
+wet_module_init(struct weston_compositor *compositor, int *argc, char *argv[])
+{
+	struct weston_seat *seat = calloc(1, sizeof *seat);
+
+	if (!seat)
+		return -1;
+	weston_seat_init(seat, compositor, "e2e");
+	if (weston_seat_init_keyboard(seat, NULL) < 0)
+		return -1;
+	weston_seat_init_pointer(seat);
+	return 0;
+}
+EOF
+RUN mkdir -p /usr/local/lib/e2e \
+ && libweston="$(pkg-config --list-all | grep -o '^libweston-[0-9]*' | head -n 1)" \
+ && gcc -Wall -Werror=implicit-function-declaration -Werror=incompatible-pointer-types -shared -fPIC \
+      -o /usr/local/lib/e2e/e2e-seat.so /usr/local/src/e2e-seat.c $(pkg-config --cflags --libs "$libweston")
 
 # Node from the official image: its binaries need glibc 2.28, which this system exceeds.
 COPY --from=node:24-bookworm-slim /usr/local/bin/node /usr/local/bin/node
