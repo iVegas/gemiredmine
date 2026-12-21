@@ -7,11 +7,11 @@
 //   TAURI_DRIVER       the tauri-driver executable (default: on the PATH)
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
-import { connect } from 'node:net';
 import { basename, join, resolve } from 'node:path';
 import { browser } from '@wdio/globals';
 import { writeElectrobunFolder } from './support/electrobun-folder.ts';
-import { MOCK_PORT, appDataDirFor, appEnvironmentFor, dataHomeFor } from './support/env.ts';
+import { startMock, stop, waitForPort } from './support/processes.ts';
+import { appDataDirFor, appEnvironmentFor, dataHomeFor } from './support/env.ts';
 
 const app = process.env.E2E_APP;
 if (!app) throw new Error('Set E2E_APP to the executable to test.');
@@ -20,29 +20,6 @@ const DRIVER_PORT = 4444;
 
 let mock: ChildProcess | undefined;
 let driver: ChildProcess | undefined;
-
-function waitForPort(port: number, timeoutMs: number): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  return new Promise((done, fail) => {
-    const attempt = () => {
-      const socket = connect(port, '127.0.0.1');
-      socket.once('connect', () => {
-        socket.end();
-        done();
-      });
-      socket.once('error', () => {
-        socket.destroy();
-        if (Date.now() > deadline) fail(new Error(`Nothing listens on port ${port} after ${timeoutMs} ms.`));
-        else setTimeout(attempt, 200);
-      });
-    };
-    attempt();
-  });
-}
-
-function stop(child: ChildProcess | undefined) {
-  if (child && child.exitCode === null) child.kill();
-}
 
 export const config: WebdriverIO.Config = {
   runner: 'local',
@@ -77,10 +54,7 @@ export const config: WebdriverIO.Config = {
   // One mock Redmine for the whole run. /slow answers after 31 s, after the app has given up at 30 s.
   onPrepare: async () => {
     mkdirSync(out, { recursive: true });
-    mock = spawn(process.execPath, ['scripts/dev/mock-redmine.mjs', '--port', String(MOCK_PORT), '--delay-ms', '31000'], {
-      stdio: 'ignore',
-    });
-    await waitForPort(MOCK_PORT, 10_000);
+    mock = await startMock();
   },
   onComplete: () => stop(mock),
 

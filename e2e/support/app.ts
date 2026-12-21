@@ -67,3 +67,18 @@ export async function tabTitles(): Promise<string[]> {
     }),
   );
 }
+
+/** A value of the preview panel's list, by its label. */
+export function previewValue(label: string) {
+  return $(`//dl/dt[normalize-space(.)=${JSON.stringify(label)}]/following-sibling::dd[1]`);
+}
+
+/** The switch that turns the developer preview on and off. */
+export const previewSwitch = () => $('button[role="switch"][aria-labelledby="dev-preview-heading"]');
+
+/** Opens About, which holds the developer preview, from the user menu. */
+export async function openAbout() {
+  await $('button[aria-controls="user-menu-panel"]').click();
+  await $('//div[@id="user-menu-panel"]//button[normalize-space(.)="About"]').click();
+  await expect($('#dev-preview-heading')).toBeDisplayed();
+}

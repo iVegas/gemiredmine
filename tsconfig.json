@@ -23,5 +23,5 @@
 	"exclude": ["node_modules", "build", "views", "dist", "dist-*", "src-tauri", ".e2e",
 		// The WebdriverIO side of e2e/ has its own project (e2e/tsconfig.json); the plain Node helpers stay here, where
 		// scripts/e2e/__tests__ checks them.
-		"e2e/specs", "e2e/wdio.conf.ts", "e2e/support/app.ts"]
+		"e2e/specs", "e2e/upgrade", "e2e/wdio.conf.ts", "e2e/wdio.upgrade.conf.ts", "e2e/support/app.ts"]
 }
