@@ -1,7 +1,7 @@
-import { browser, $, expect } from '@wdio/globals';
+import { browser, expect } from '@wdio/globals';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { signIn, textOnScreen } from '../support/app.ts';
+import { openAbout, previewSwitch, previewValue, signIn, textOnScreen } from '../support/app.ts';
 import { electrobunFolder, REPORT_COUNT } from '../support/electrobun-folder.ts';
 import { appDataDirFor } from '../support/env.ts';
 
@@ -17,19 +17,6 @@ const log = (name: string) => readFileSync(join(folder, 'logs', name), 'utf8');
 /** As the preview panel shows a size (formatBytes in src/mainview/components/DeveloperPreview.svelte). */
 function shownSize(bytes: number): string {
   return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
-}
-
-/** A value of the preview panel's list, by its label. */
-function previewValue(label: string) {
-  return $(`//dl/dt[normalize-space(.)=${JSON.stringify(label)}]/following-sibling::dd[1]`);
-}
-
-const previewSwitch = () => $('button[role="switch"][aria-labelledby="dev-preview-heading"]');
-
-async function openAbout() {
-  await $('button[aria-controls="user-menu-panel"]').click();
-  await $('//div[@id="user-menu-panel"]//button[normalize-space(.)="About"]').click();
-  await expect($('#dev-preview-heading')).toBeDisplayed();
 }
 
 describe('a data folder from the Electrobun era', () => {

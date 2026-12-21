@@ -4,6 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHANNELS, REPOSITORY } from '../../release/channels.mjs';
+import { feedUrls } from '../../release/windows-metadata.mjs';
 
 // The end-to-end tests are spread over Dockerfiles, shell scripts, workflows and the WebdriverIO config. These checks
 // keep the pieces in agreement; the tests themselves run against the built app (scripts/e2e/run.sh).
@@ -55,6 +57,17 @@ describe('the end-to-end setup', () => {
     const config = read('e2e', 'wdio.conf.ts');
     const listed = [...config.matchAll(/'\.\/specs\/([\w-]+\.spec\.ts)'/g)].map(match => match[1]).sort();
     expect(listed).toEqual(readdirSync(join(ROOT, 'e2e', 'specs')).sort());
+  });
+
+  it('upgrades the published unstable package on Windows (gate G5)', () => {
+    const script = read('scripts', 'e2e', 'windows-upgrade.ps1');
+    const { appName, identifierSuffix } = CHANNELS.unstable;
+    expect(script).toContain(`$name = 'com.gemiredmine.app${identifierSuffix}'`);
+    expect(script).toContain(`$app = '${appName}'`);
+    const { appInstallerUrl } = feedUrls({ channel: 'unstable', owner: REPOSITORY.owner, repo: REPOSITORY.name, appName });
+    expect(script).toContain(`$feed = '${appInstallerUrl.slice(0, appInstallerUrl.lastIndexOf('/'))}'`);
+    expect(e2eWorkflow.indexOf('scripts/e2e/windows-upgrade.ps1')).toBeGreaterThan(e2eWorkflow.indexOf('e2e/wdio.conf.ts'));
+    expect(e2eWorkflow.indexOf('e2e/wdio.upgrade.conf.ts')).toBeGreaterThan(e2eWorkflow.indexOf('scripts/e2e/windows-upgrade.ps1'));
   });
 
   it('pins the WebdriverIO packages to one exact release', () => {

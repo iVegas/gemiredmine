@@ -167,6 +167,19 @@ jobs:
           E2E_OUT: ${{ github.workspace }}\.e2e\out\windows
         run: npx wdio run e2e/wdio.conf.ts
 
+      # Gate G5: the published unstable package, upgraded in place to this build. After the suite, whose app is not
+      # packaged and uses the same names for its data.
+      - name: Install the published package and package this build as its upgrade
+        # Windows PowerShell: the Appx and PKI modules are its own.
+        shell: powershell
+        run: scripts/e2e/windows-upgrade.ps1
+
+      - name: Run the upgrade tests
+        shell: pwsh
+        env:
+          E2E_OUT: ${{ github.workspace }}\.e2e\out\windows-upgrade
+        run: npx wdio run e2e/wdio.upgrade.conf.ts
+
       - name: Show where WebView2 kept its data
         # msedgedriver attaches through the DevToolsActivePort file that WebView2 writes in its data folder.
         if: failure()
@@ -175,6 +188,14 @@ jobs:
           Get-ChildItem -Path $env:LOCALAPPDATA, $env:TEMP -Recurse -Force -ErrorAction SilentlyContinue `
             -Include DevToolsActivePort, EBWebView | ForEach-Object FullName
           Get-ChildItem Env: | Where-Object Name -like 'WEBVIEW2*' | Format-Table -AutoSize
+
+      - name: Show what Windows says about the package
+        if: failure()
+        shell: powershell
+        run: |
+          Get-AppxPackage -Name 'com.gemiredmine.app.*' | Format-List Name, Version, Status, InstallLocation
+          Get-AppxLog -ErrorAction SilentlyContinue | Select-Object -First 40 | Format-Table -Wrap TimeCreated, Message
+          Get-Process | Where-Object Name -match 'Gemiredmine|msedgewebview2|msedgedriver' | Format-Table Id, Name, Path
 
       - name: Keep the logs and screenshots
         if: failure()
