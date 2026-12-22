@@ -65,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        distro: [ubuntu-22.04, fedora]
+        distro: [ubuntu-22.04, fedora, arch]
         compositor: [weston, mutter]
     name: linux (${{ matrix.distro }}, ${{ matrix.compositor }})
     steps:

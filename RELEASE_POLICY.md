@@ -1,6 +1,6 @@
 # Release and Channel Policy
 
-Gemiredmine ships three release channels for Linux (Flatpak), Windows 11 (MSIX) and Android (APK). Each channel is a
+Gemiredmine ships three release channels for Linux (Flatpak, and a pacman package for Arch), Windows 11 (MSIX) and Android (APK). Each channel is a
 separate application on each platform: it can be installed next to the others, and it keeps its own settings.
 
 ## Versions come from one place
@@ -96,6 +96,25 @@ The app never downloads or replaces itself. To update, install a newer bundle of
 Stable follows the latest stable release; canary and unstable follow their pointer releases (`canary-latest`,
 `unstable-latest`), which always name the newest build under a fixed file name.
 
+### Arch Linux and Omarchy
+
+Each channel is also a pacman package, for Arch Linux and the systems built on it, such as Omarchy:
+
+| Channel  | Package name           | File                                                       | Executable             |
+|----------|------------------------|------------------------------------------------------------|------------------------|
+| Stable   | `gemiredmine`          | `gemiredmine-1.0.0-1-x86_64.pkg.tar.zst`                   | `Gemiredmine`          |
+| Canary   | `gemiredmine-canary`   | `gemiredmine-canary-1.0.0rc1-1-x86_64.pkg.tar.zst`         | `Gemiredmine-Canary`   |
+| Unstable | `gemiredmine-unstable` | `gemiredmine-unstable-1.0.0unstable42-1-x86_64.pkg.tar.zst` | `Gemiredmine-Unstable` |
+
+pacman allows no hyphen in a version, so `1.0.0-rc.1` is `1.0.0rc1` there; it sorts before `1.0.0`. Download the file,
+then install it, or a newer one over it, with `sudo pacman -U ./<file>`. The packages are not signed, which pacman
+accepts for a local file but not for a URL. They are in no repository and not in the AUR yet, so system updates do not
+update them. The pointer releases have the newest one as `<package name>-x86_64.pkg.tar.zst`.
+
+The executable is built in the Ubuntu 22.04 image, not on Arch: Omarchy's package mirror runs behind Arch's, and a build
+made on current Arch could need newer libraries than such a system has. The package uses the system's WebKitGTK, where
+the Flatpak brings the one of its GNOME runtime. The two can be installed together and do not share settings.
+
 ## Developer preview
 
 The developer preview is opt-in and off by default. It is available in canary, unstable and dev
@@ -177,6 +196,8 @@ and is not a target. The Flatpak does not choose between them (it sets no `GDK_B
 - "Remember me" has been tried against GNOME Keyring in a headless session on Linux only. Windows Credential Manager (from an installed MSIX
   package), KDE Wallet, and a keyring that asks the user to unlock it have not been tried. The app waits at most 30 seconds for the credential store.
 - Task and log entry tabs show Redmine's text as typed: its markup is not rendered. They cannot be dragged into windows of their own.
+- The pacman package has been run in an Arch container only, on headless weston and mutter and without a GPU. Hyprland is not
+  tried: moving views between windows, and whether the keyring is unlocked after Omarchy's automatic login ("Remember me").
 - Flatpak bundles are not signed, and are not yet on Flathub. Windows packages need signing secrets for their channel (see above).
 - The Linux update path has not been tested with a published release yet. On Windows the end-to-end tests install the
   published unstable package and upgrade it to the current build, weekly and before a canary; canary and stable packages,

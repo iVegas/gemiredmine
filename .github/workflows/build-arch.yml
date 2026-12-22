@@ -1,0 +1,65 @@
+# Reusable build: the pacman package for one release channel, for Arch Linux and Omarchy. The app is built in the Ubuntu
+# 22.04 image, packed with makepkg in the Arch image, installed there and started (scripts/e2e/run.sh).
+# Called by the unstable, canary and stable workflows. Nothing is published from here.
+name: Build Arch package
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: stable, canary, unstable or dev
+        required: true
+        default: unstable
+        type: choice
+        options: [unstable, canary, stable, dev]
+  workflow_call:
+    inputs:
+      channel:
+        description: stable, canary, unstable or dev
+        required: true
+        type: string
+      commit:
+        description: Commit to build. Empty builds the commit that started the run.
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CHANNEL: ${{ inputs.channel }}
+      RELEASE_COMMIT: ${{ inputs.commit || github.sha }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+
+      - name: Log in to GHCR
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Build the app in the Ubuntu 22.04 image
+        run: |
+          eval "$(scripts/e2e/image.sh ubuntu-22.04)"
+          GITHUB_SHA="$RELEASE_COMMIT" scripts/e2e/run.sh build
+
+      - name: Package the app, install the package and start it
+        run: |
+          eval "$(scripts/e2e/image.sh arch)"
+          GITHUB_SHA="$RELEASE_COMMIT" scripts/e2e/run.sh package
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: arch-${{ inputs.channel }}
+          path: dist/arch/${{ inputs.channel }}/
+          if-no-files-found: error
+          retention-days: 30

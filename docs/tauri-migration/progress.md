@@ -32,6 +32,7 @@ that changes in `plan.md`, with the reason.
 | Quieter end-to-end logs | **merged** (pull request #60) | | Branch `claude/e2e-quiet-logs-179785630420594`. A seat for headless weston, and the accessibility bus on Ubuntu. See "Quieter end-to-end logs" |
 | Gate G5: the MSIX upgrade | **implemented** | | Branch `claude/e2e-g5-179789722025551`. The Windows job of `e2e.yml` upgrades the published unstable package. The upgrade from Electrobun stays a manual check. See "Gate G5: the MSIX upgrade" |
 | Android on Tauri, retire Capacitor | **implemented** | | Every channel builds and publishes a signed Tauri APK since 2026-10-22, and Capacitor is removed (2026-12-22). Not done: a list of device checks, and what "Android" below still marks open |
+| Pacman package for Omarchy | **implemented** | | Branch `claude/pacman-179789972928028`, after the owner's request of 2026-12-22. See "The pacman package" below |
 
 PR 0 and PR 1 were one pull request on `claude/elegant-fermi-u669ds` (pull request #20, merged as `648fe5b`). Test suite: 35 files and 233
 tests before, 44 files and 356 tests (one skipped) after PR 1 alone, and 47 files and 426 tests after the merge of
@@ -1019,6 +1020,27 @@ folder appeared under `%LOCALAPPDATA%`.
 - The released app is unchanged in behaviour, as far as tests show: the main window now comes from `setup` instead of
   Tauri's own start-up. The Windows and Linux smoke tests of the build workflows did not run on this branch.
 
+## The pacman package, for Arch and Omarchy (2026-12-22)
+
+The owner asked for Omarchy support and chose pacman over the Flatpak: Omarchy installs and updates software with pacman
+and the AUR. The Flatpak stays for other systems.
+
+- **What it is.** `scripts/release/arch-package.mjs` writes the PKGBUILD, and `package-arch.mjs` runs `makepkg` and
+  `namcap` in the Arch image (`docker/e2e/arch.Dockerfile`, from Arch's own image on GHCR). `scripts/e2e/run.sh package`
+  does it, installs the result and checks that a window opens. `build-arch.yml` is part of all three releases, so a failed
+  Arch build stops a release, as the other platforms do.
+- **Built on Ubuntu 22.04, packed on Arch.** Omarchy's mirror runs up to a month behind Arch's.
+- **The WebKit risk.** The Flatpak went back to GNOME 50 because GNOME 51's WebKit rendered no page on the Radeon 890M host.
+  This package uses the system's WebKit. The owner opened a page in Epiphany (`webkitgtk-6.0` 2.54.3) on Omarchy, and it
+  showed. Which GPU that machine has is not recorded, and the app itself has not been tried there.
+- **Not done:** a try on Hyprland (tabs dragged between windows, "Remember me" after the automatic login), and the AUR
+  package `gemiredmine-bin`, which waits for a stable release and the owner's AUR account. The repository has no licence
+  file, which Arch asks for with the ISC licence; `package-arch.mjs` lets that one finding through.
+
+**Verified here:** the package installs on current Arch (WebKitGTK 2.54.5, weston 16, mutter 51) and the installed app passes
+all 15 end-to-end tests under weston and under mutter, the second as a normal user, as CI runs. Ubuntu 22.04 with weston
+still passes. An unstable and a canary package were made, installed and started. The workflows have not run yet.
+
 ## Quieter end-to-end logs (2026-12-21)
 
 The weston jobs logged about 2,600 lines of `gdk_seat_get_keyboard: assertion 'GDK_IS_SEAT (seat)' failed` each, and
@@ -1173,8 +1195,10 @@ behaviour: `http://127.0.0.1:8123/moved` answers 301, `/sso` answers 302 to a lo
 ```sh
 docker build -f docker/e2e/ubuntu-22.04.Dockerfile -t gemiredmine-e2e-ubuntu-22.04 .   # or let scripts/e2e/image.sh pull it
 docker build -f docker/e2e/fedora.Dockerfile -t gemiredmine-e2e-fedora .
+docker build -f docker/e2e/arch.Dockerfile -t gemiredmine-e2e-arch .
 scripts/e2e/run.sh build                        # the app, in the Ubuntu 22.04 image (cold about 5 minutes)
-scripts/e2e/run.sh test ubuntu-22.04 weston     # or mutter; or fedora
+scripts/e2e/run.sh test ubuntu-22.04 weston     # or mutter; or fedora, or arch
+scripts/e2e/run.sh package                      # the pacman package, in dist/arch/<channel>/
 ```
 
 - Results, the app's data folder per spec, the compositor and keyring logs, and screenshots of failed tests are under

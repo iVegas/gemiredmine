@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveBuildInfo } from './channels.mjs';
 import { metainfoXml } from './flatpak-metainfo.mjs';
+import { desktopEntry } from './packaging.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -68,18 +69,7 @@ export const FINISH_ARGS = Object.freeze([
 export function flatpakManifest(info, { env = process.env, projectLicense = packageLicense() } = {}) {
   const appId = flatpakAppId(info);
   const appName = info.appName;
-  const desktop = [
-    '[Desktop Entry]',
-    'Type=Application',
-    `Name=${info.productName}`,
-    `GenericName=Redmine client (${info.label} channel)`,
-    `Comment=Redmine client, ${info.channel} channel`,
-    `Exec=${appName}`,
-    `Icon=${appId}`,
-    'Terminal=false',
-    'Categories=Development;',
-    '',
-  ].join('\n');
+  const desktop = desktopEntry(info, { icon: appId });
   // The software centres show the version, developer and licence from this file (flatpak-metainfo.mjs).
   const metainfo = metainfoXml(info, { appId, projectLicense });
 

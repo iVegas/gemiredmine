@@ -36,6 +36,12 @@ jobs:
     with:
       channel: stable
 
+  build-arch:
+    needs: validate
+    uses: ./.github/workflows/build-arch.yml
+    with:
+      channel: stable
+
   build-windows:
     needs: validate
     uses: ./.github/workflows/build-windows.yml
@@ -52,7 +58,7 @@ jobs:
     secrets: inherit
 
   publish:
-    needs: [build-linux, build-windows, build-android]
+    needs: [build-linux, build-arch, build-windows, build-android]
     runs-on: ubuntu-latest
     # Attach required reviewers to this environment in the repository settings to approve each release.
     environment: stable-release
@@ -73,6 +79,12 @@ jobs:
           name: linux-stable
           path: dist/linux/stable
 
+      - name: Download Arch package
+        uses: actions/download-artifact@v8
+        with:
+          name: arch-stable
+          path: dist/arch/stable
+
       - name: Download Windows package
         uses: actions/download-artifact@v8
         with:
@@ -88,4 +100,4 @@ jobs:
       - name: Publish stable release and prune
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release/publish.mjs publish --dir dist/linux/stable --dir dist/windows/stable --dir dist/android/stable
+        run: node scripts/release/publish.mjs publish --dir dist/linux/stable --dir dist/arch/stable --dir dist/windows/stable --dir dist/android/stable

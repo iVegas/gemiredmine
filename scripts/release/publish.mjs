@@ -4,7 +4,7 @@
 //
 //   node scripts/release/publish.mjs validate --channel <stable|canary|unstable> [--branch <name>] [--releases-json <file>]
 //   node scripts/release/publish.mjs bump-candidate --candidate <next-rc|next-patch|next-minor|next-major|manual> [--manual-version <version>] [--branch <name>]
-//   node scripts/release/publish.mjs publish  --dir dist/linux/<channel> [--dir dist/windows/<channel>] [--dir dist/android/<channel>] [--dry-run]
+//   node scripts/release/publish.mjs publish  --dir dist/linux/<channel> [--dir dist/arch/<channel>] [--dir dist/windows/<channel>] [--dir dist/android/<channel>] [--dry-run]
 //   node scripts/release/publish.mjs prune    [--releases-json <file>] [--dry-run]
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -96,6 +96,7 @@ export function bumpCandidate({ candidate, manualVersion, branch, releasesJson, 
 
 const PLATFORM_NOTES = {
   linux: 'Linux: the Flatpak bundle. Install it with `flatpak install --user <file>`. The app does not update itself.',
+  arch: 'Arch Linux and Omarchy: the .pkg.tar.zst package. Download it, then install it with `sudo pacman -U ./<file>`. The app does not update itself.',
   windows: 'Windows 11: the .msix package. Open the .appinstaller file to install; Windows keeps it up to date.',
   android: 'Android: the .apk. Install it directly; Android does not update the app itself.',
 };

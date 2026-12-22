@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside an e2e container (scripts/e2e/run.sh starts it, with the repository at /work).
-#   in-container.sh build                 builds the unstable channel of the app into $CARGO_TARGET_DIR
+#   in-container.sh build                 builds the app into $CARGO_TARGET_DIR (CHANNEL, default unstable)
+#   in-container.sh package               makes the pacman package of that build and checks it (Arch image only)
 #   in-container.sh test weston|mutter    starts a D-Bus session with an unlocked GNOME Keyring and a headless Wayland
 #                                         compositor, then runs WebdriverIO (e2e/wdio.conf.ts) against the build
 set -euo pipefail
@@ -56,16 +57,32 @@ start_compositor() {
   echo "$compositor is running on $WAYLAND_DISPLAY"
 }
 
+# Makes the pacman package of the build and installs it. Sets app_name to the name of the installed executable.
+install_package() {
+  node scripts/release/package-arch.mjs
+  local package
+  package="$(ls dist/arch/"$CHANNEL"/*-1-x86_64.pkg.tar.zst)"
+  sudo pacman -U --noconfirm "$package"
+  app_name="$(pacman -Qlp "$package" | sed -n 's|.* /usr/bin/\(..*\)$|\1|p')"
+}
+
+export CHANNEL=${CHANNEL:-unstable}
+
 # The container runs as the host's user, whom the image does not know; D-Bus refuses to start for a user that is not in
-# the user database.
+# the user database. The `*` says that the account has no password; an `x` would point at a shadow entry, which it does
+# not have, and sudo refuses such an account.
 if ! getent passwd "$(id -u)" > /dev/null; then
-  echo "e2e:x:$(id -u):$(id -g):e2e:${HOME:-/tmp}:/bin/bash" >> /etc/passwd
+  echo "e2e:*:$(id -u):$(id -g):e2e:${HOME:-/tmp}:/bin/bash" >> /etc/passwd
 fi
 
 case "${1:-}" in
   build)
     install_dependencies
-    CHANNEL=unstable npm run build:desktop
+    npm run build:desktop
+    ;;
+  package)
+    install_package
+    dbus-run-session -- scripts/release/smoke-test-wayland.sh "/usr/bin/$app_name"
     ;;
   test)
     install_dependencies
@@ -82,11 +99,16 @@ case "${1:-}" in
     # Wayland only: there is no X server to fall back to, as on the users' systems that Linux targets.
     unset DISPLAY
     export GDK_BACKEND=wayland
+    # On Arch the tests drive the installed package, as a user has it. The suite is for the unstable channel only.
+    if [ "${E2E_DISTRO:-}" = arch ]; then
+      CHANNEL=unstable install_package
+      export E2E_APP="/usr/bin/$app_name"
+    fi
     export E2E_APP=${E2E_APP:-$CARGO_TARGET_DIR/release/Gemiredmine-Unstable}
     npx wdio run e2e/wdio.conf.ts
     ;;
   *)
-    sed -n 2,5p "$0" >&2
+    sed -n 2,6p "$0" >&2
     exit 2
     ;;
 esac

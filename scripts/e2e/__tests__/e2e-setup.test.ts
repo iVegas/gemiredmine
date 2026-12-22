@@ -12,7 +12,7 @@ import { feedUrls } from '../../release/windows-metadata.mjs';
 const ROOT = resolve(fileURLToPath(import.meta.url), '../../../..');
 const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), 'utf8');
 
-const DISTROS = ['ubuntu-22.04', 'fedora'] as const;
+const DISTROS = ['ubuntu-22.04', 'fedora', 'arch'] as const;
 const dockerfiles = Object.fromEntries(DISTROS.map(distro => [distro, read('docker', 'e2e', `${distro}.Dockerfile`)]));
 const e2eWorkflow = read('.github', 'workflows', 'e2e.yml');
 const checks = read('.github', 'workflows', 'checks.yml');
@@ -20,11 +20,11 @@ const runScript = read('scripts', 'e2e', 'run.sh');
 const pinnedRust = /channel = "([^"]+)"/.exec(read('rust-toolchain.toml'))?.[1];
 
 describe('the end-to-end setup', () => {
-  it('gives weston the same seat module in both images, and loads it', () => {
+  it('gives weston the same seat module in every image, and loads it', () => {
     const source = /COPY <<'EOF' \/usr\/local\/src\/e2e-seat\.c\n([\s\S]*?)\nEOF\n/;
     const module = (dockerfile: string) => source.exec(dockerfile)?.[1];
     expect(module(dockerfiles['ubuntu-22.04'])).toContain('wet_module_init');
-    expect(module(dockerfiles.fedora)).toBe(module(dockerfiles['ubuntu-22.04']));
+    for (const distro of DISTROS) expect(module(dockerfiles[distro]), distro).toBe(module(dockerfiles['ubuntu-22.04']));
     expect(read('scripts', 'e2e', 'in-container.sh')).toContain('--modules=/usr/local/lib/e2e/e2e-seat.so');
   });
 
@@ -48,6 +48,7 @@ describe('the end-to-end setup', () => {
     expect(tags.trim().split('\n')).toEqual([
       expect.stringMatching(/^E2E_IMAGE_UBUNTU_22_04=ghcr\.io\/ivegas\/gemiredmine-e2e-ubuntu-22\.04:[0-9a-f]{12}$/),
       expect.stringMatching(/^E2E_IMAGE_FEDORA=ghcr\.io\/ivegas\/gemiredmine-e2e-fedora:[0-9a-f]{12}$/),
+      expect.stringMatching(/^E2E_IMAGE_ARCH=ghcr\.io\/ivegas\/gemiredmine-e2e-arch:[0-9a-f]{12}$/),
     ]);
     // run.sh turns the distro into the variable's name the same way.
     expect(runScript).toContain(`tr 'a-z.-' 'A-Z__'`);
@@ -80,11 +81,13 @@ describe('the end-to-end setup', () => {
 
   it('runs one configuration on every pull request and the whole matrix in e2e.yml', () => {
     expect(checks).toContain('scripts/e2e/run.sh all ubuntu-22.04 weston');
-    expect(e2eWorkflow).toContain('distro: [ubuntu-22.04, fedora]');
+    expect(e2eWorkflow).toContain('distro: [ubuntu-22.04, fedora, arch]');
     expect(e2eWorkflow).toContain('compositor: [weston, mutter]');
     expect(e2eWorkflow).toContain('runs-on: windows-latest');
     expect(read('.github', 'workflows', 'weekly-tests.yml')).toContain('uses: ./.github/workflows/e2e.yml');
-    expect(read('.github', 'workflows', 'build-images.yml')).toContain('docker/e2e/fedora.Dockerfile');
+    for (const distro of DISTROS) {
+      expect(read('.github', 'workflows', 'build-images.yml')).toContain(`docker/e2e/${distro}.Dockerfile`);
+    }
   });
 
   it('runs only npm scripts that package.json defines', () => {

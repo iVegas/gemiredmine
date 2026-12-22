@@ -39,6 +39,12 @@ jobs:
     with:
       channel: unstable
 
+  build-arch:
+    needs: await-images
+    uses: ./.github/workflows/build-arch.yml
+    with:
+      channel: unstable
+
   build-windows:
     needs: await-images
     uses: ./.github/workflows/build-windows.yml
@@ -55,7 +61,7 @@ jobs:
     secrets: inherit
 
   publish:
-    needs: [build-linux, build-windows, build-android]
+    needs: [build-linux, build-arch, build-windows, build-android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -68,6 +74,12 @@ jobs:
         with:
           name: linux-unstable
           path: dist/linux/unstable
+
+      - name: Download Arch package
+        uses: actions/download-artifact@v8
+        with:
+          name: arch-unstable
+          path: dist/arch/unstable
 
       - name: Download Windows package
         uses: actions/download-artifact@v8
@@ -84,4 +96,4 @@ jobs:
       - name: Publish unstable release and prune old builds
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release/publish.mjs publish --dir dist/linux/unstable --dir dist/windows/unstable --dir dist/android/unstable
+        run: node scripts/release/publish.mjs publish --dir dist/linux/unstable --dir dist/arch/unstable --dir dist/windows/unstable --dir dist/android/unstable
