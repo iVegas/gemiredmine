@@ -8,7 +8,7 @@
 
 ## 🚀 Download
 
-Gemiredmine ships as a Flatpak for Linux and as an APK for Android, in three release channels. Each channel can be
+Gemiredmine ships as a Flatpak for Linux, as a pacman package for Arch Linux and Omarchy, and as an APK for Android, in three release channels. Each channel can be
 installed next to the others.
 
 | Channel  | Who it is for                                  | Where to get it |
@@ -19,6 +19,11 @@ installed next to the others.
 
 **Linux:** install the bundle with `flatpak install --user ./<file>.flatpak` and run it. Updates are not downloaded by
 the app itself; install a newer bundle of the same channel, or use the release page, to get a newer version.
+
+**Arch Linux and Omarchy:** download the `.pkg.tar.zst` file of the channel you want and install it with
+`sudo pacman -U ./<file>.pkg.tar.zst`. To update, install the newer file the same way: the package is in no repository
+yet, so `pacman -Syu` and `omarchy update` do not update it. Remove it with `sudo pacman -Rns <package>`, for example
+`gemiredmine-unstable`.
 
 **Windows 11:** canary and unstable packages are signed with a self-signed certificate. First import the
 public certificate attached to the release, as an administrator:
@@ -84,6 +89,7 @@ We welcome contributions! Please review our [`CONTRIBUTING.md`](./CONTRIBUTING.m
    - Webview: `npm run build`
    - Desktop app: `npm run build:desktop`. Set `CHANNEL=stable|canary|unstable|dev` to build a channel. The default is `dev`. The executable is `src-tauri/target/release/<app name>`.
    - Linux Flatpak, in isolation: `docker build -f docker/flatpak/env.Dockerfile -t gemiredmine-flatpak-env .`, then `docker run --rm --privileged -v "$PWD:/work" -e CHANNEL=<channel> gemiredmine-flatpak-env scripts/release/flatpak-build.sh`, then `CHANNEL=<channel> node scripts/release/package-flatpak.mjs`. The host needs only Docker.
+   - pacman package, in isolation: `CHANNEL=<channel> scripts/e2e/run.sh build`, then `CHANNEL=<channel> scripts/e2e/run.sh package`. Get the two images first with `eval "$(scripts/e2e/image.sh ubuntu-22.04)"` and `eval "$(scripts/e2e/image.sh arch)"`.
    - Windows 11 MSIX (on Windows): `set TARGET_PLATFORM=windows` (PowerShell: `$env:TARGET_PLATFORM='windows'`), then `CHANNEL=<channel>` with `npm run build:desktop` and `node scripts/release/package-windows.mjs`. It needs the Windows SDK tools; without `WINDOWS_SIGNING` the package is unsigned.
    - Android APK, in isolation: the commands at the top of `docker/android/Dockerfile`. The APK is unsigned without the keystore secrets.
 

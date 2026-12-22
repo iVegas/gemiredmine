@@ -21,6 +21,22 @@ export const CATEGORY = 'Productivity';
 /** The licence of the descriptions above, which software centres read. Public-domain dedication, as AppStream recommends. */
 export const METADATA_LICENSE = 'CC0-1.0';
 
+/** The Linux desktop entry of a channel, whose executable is named like the app. `icon` is the name of its installed icon. */
+export function desktopEntry(info, { icon }) {
+  return [
+    '[Desktop Entry]',
+    'Type=Application',
+    `Name=${info.productName}`,
+    `GenericName=Redmine client (${info.label} channel)`,
+    `Comment=Redmine client, ${info.channel} channel`,
+    `Exec=${info.appName}`,
+    `Icon=${icon}`,
+    'Terminal=false',
+    'Categories=Development;',
+    '',
+  ].join('\n');
+}
+
 /** The copyright notice. The year is the year of the build, so each release says when it was made. */
 export function copyrightNotice(buildDate) {
   return `Copyright © ${buildDate.slice(0, 4)} ${PUBLISHER.name}`;

@@ -86,4 +86,5 @@ jobs:
           eval "$(scripts/release/image-tags.sh e2e)"
           scripts/release/build-image-once.sh "$E2E_IMAGE_UBUNTU_22_04" -f docker/e2e/ubuntu-22.04.Dockerfile
           scripts/release/build-image-once.sh "$E2E_IMAGE_FEDORA" -f docker/e2e/fedora.Dockerfile
-          echo "Published $E2E_IMAGE_UBUNTU_22_04 and $E2E_IMAGE_FEDORA"
+          scripts/release/build-image-once.sh "$E2E_IMAGE_ARCH" -f docker/e2e/arch.Dockerfile
+          echo "Published $E2E_IMAGE_UBUNTU_22_04, $E2E_IMAGE_FEDORA and $E2E_IMAGE_ARCH"

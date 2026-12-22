@@ -9,7 +9,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-distro="${1:?usage: image.sh ubuntu-22.04|fedora}"
+distro="${1:?usage: image.sh ubuntu-22.04|fedora|arch}"
 var="E2E_IMAGE_$(echo "$distro" | tr 'a-z.-' 'A-Z__')"
 image="$("$root/scripts/release/image-tags.sh" e2e | sed -n "s/^$var=//p")"
 [ -n "$image" ] || { echo "No e2e image for $distro" >&2; exit 2; }

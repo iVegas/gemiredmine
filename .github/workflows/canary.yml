@@ -80,6 +80,13 @@ jobs:
       channel: canary
       commit: ${{ needs.prepare.outputs.commit }}
 
+  build-arch:
+    needs: prepare
+    uses: ./.github/workflows/build-arch.yml
+    with:
+      channel: canary
+      commit: ${{ needs.prepare.outputs.commit }}
+
   build-windows:
     needs: prepare
     uses: ./.github/workflows/build-windows.yml
@@ -105,7 +112,7 @@ jobs:
       commit: ${{ needs.prepare.outputs.commit }}
 
   publish:
-    needs: [build-linux, build-windows, build-android, e2e]
+    needs: [build-linux, build-arch, build-windows, build-android, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -124,6 +131,12 @@ jobs:
           name: linux-canary
           path: dist/linux/canary
 
+      - name: Download Arch package
+        uses: actions/download-artifact@v8
+        with:
+          name: arch-canary
+          path: dist/arch/canary
+
       - name: Download Windows package
         uses: actions/download-artifact@v8
         with:
@@ -139,4 +152,4 @@ jobs:
       - name: Publish canary release and prune
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release/publish.mjs publish --dir dist/linux/canary --dir dist/windows/canary --dir dist/android/canary
+        run: node scripts/release/publish.mjs publish --dir dist/linux/canary --dir dist/arch/canary --dir dist/windows/canary --dir dist/android/canary

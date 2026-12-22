@@ -19,7 +19,7 @@ case "${1:-}" in
     ;;
   e2e)
     # The end-to-end test environments (scripts/e2e/run.sh). Each is built from its Dockerfile alone.
-    for distro in ubuntu-22.04 fedora; do
+    for distro in ubuntu-22.04 fedora arch; do
       tag="$(sha256sum "$root/docker/e2e/$distro.Dockerfile" | cut -c1-12)"
       echo "E2E_IMAGE_$(echo "$distro" | tr 'a-z.-' 'A-Z__')=$registry/gemiredmine-e2e-$distro:$tag"
     done

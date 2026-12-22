@@ -39,7 +39,7 @@ describe('waiting for the image build of a commit', () => {
 describe('the unstable release', () => {
   it('waits for the image build before each of its builds', () => {
     expect(unstable).toMatch(/await-images:\n(?:.*\n)*?\s+run: node scripts\/release\/await-image-build\.mjs "\$GITHUB_SHA"/);
-    for (const job of ['build-linux', 'build-windows', 'build-android']) {
+    for (const job of ['build-linux', 'build-arch', 'build-windows', 'build-android']) {
       expect(unstable, job).toMatch(new RegExp(`${job}:\\n\\s+needs: await-images\\n`));
     }
   });
