@@ -109,6 +109,12 @@ export async function dataDir(): Promise<string> {
   return joinPath(sep(), [await localDataDir(), buildInfo.dataDirName]);
 }
 
+/**
+ * Where the data folder really is, for the user to open. An installed Windows app has it in a folder of its package,
+ * which only the app itself sees at `dataDir` (src-tauri/src/lib.rs, `shown_data_dir`).
+ */
+export const shownDataDir = (): Promise<string> => invoke<string>('shown_data_dir', { name: buildInfo.dataDirName });
+
 /** The app's database, a file in the channel's data folder. */
 export const DATABASE_FILE = 'gemiredmine.db';
 
@@ -226,6 +232,7 @@ export function tauriPlatform(): BackendPlatform {
     fetch: tauriFetch,
     fs: tauriDataFs,
     dataDir,
+    shownDataDir,
     database: openDatabase,
     credentials: tauriCredentials,
     openUrl: (url) => openUrl(url),

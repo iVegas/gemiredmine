@@ -926,7 +926,9 @@ and before a canary, not on pull requests.
 - **Where the data lands (the plan asked).** Windows redirects the packaged app's folder: the app names
   `%LOCALAPPDATA%\gemiredmine-unstable`, the files are in
   `%LOCALAPPDATA%\Packages\<package family>\LocalCache\Local\gemiredmine-unstable`. The file plugin's scope check
-  works with it. About shows the first path, which a user does not find in Explorer.
+  works with it. About showed the first path, which a user does not find in Explorer. **Fixed after pull request #61:**
+  the Rust command `shown_data_dir` asks Windows for the real path, for About and for the feedback report's path; file
+  access keeps the first path. `upgrade/after.spec.ts` checks it.
 
 **Not covered**
 - The upgrade from an Electrobun install: once by hand, before the first stable release.

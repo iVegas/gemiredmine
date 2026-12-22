@@ -63,6 +63,8 @@ export interface BackendPlatform {
   fs: DataFs;
   /** The per-channel folder for the developer preview's settings, logs and reports */
   dataDir(): Promise<string>;
+  /** The path of that folder for the user to open, where it differs from the one the app uses. Only to show. */
+  shownDataDir?(): Promise<string>;
   /**
    * Opens the SQLite database that holds what the app keeps between runs, creating it when it is missing. Only
    * the window that owns the app's configuration calls it. A platform without one cannot save anything.
@@ -156,6 +158,7 @@ export function createBackend(platform: BackendPlatform, options: BackendOptions
     const Implementation = options.DevPreviewImpl ?? GeneratedDevPreview;
     return Implementation.open({
       dataDir,
+      shownDataDir: platform.shownDataDir,
       fs: platform.fs,
       available: true,
       repositoryUrl: info.repositoryUrl,

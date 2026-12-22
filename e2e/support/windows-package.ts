@@ -69,7 +69,7 @@ export function runningExecutables(): string[] {
 }
 
 /** Where Windows keeps what the packaged app writes to %LOCALAPPDATA%, and the folder that the app itself names. */
-export function dataFolders() {
+function dataFolders() {
   const local = required('LOCALAPPDATA');
   return {
     named: join(local, DATA_DIR_NAME),

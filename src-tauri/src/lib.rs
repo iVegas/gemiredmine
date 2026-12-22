@@ -94,15 +94,47 @@ fn create_private_dir(dir: &Path) -> std::io::Result<()> {
     builder.create(dir)
 }
 
-/// Makes sure the folder of the channel's database exists and returns its path. The SQL plugin creates the database
-/// file but not the folder around it, and the webview has no file access of its own in a stable build.
-#[tauri::command]
-fn prepare_storage_dir(app: tauri::AppHandle, name: String) -> Result<String, String> {
+/// `storage_dir_in` for this run of the app.
+fn storage_dir(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
     let local_data_dir = app
         .path()
         .local_data_dir()
         .map_err(|error| error.to_string())?;
-    let dir = storage_dir_in(data_dir_override(), local_data_dir, &name)?;
+    storage_dir_in(data_dir_override(), local_data_dir, name)
+}
+
+/// The usual form of a path that `canonicalize` gives on Windows: without the `\\?\` in front, which File Explorer
+/// does not open.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn without_verbatim_prefix(path: &str) -> String {
+    match path.strip_prefix(r"\\?\") {
+        Some(rest) => match rest.strip_prefix(r"UNC\") {
+            Some(share) => format!(r"\\{share}"),
+            None => rest.to_owned(),
+        },
+        None => path.to_owned(),
+    }
+}
+
+/// Where the channel's folder really is, to show to the user. Windows keeps what an installed (MSIX) app writes to
+/// `%LOCALAPPDATA%` in a folder of the package, and only the app itself finds it under the usual path. Everywhere
+/// else, and while the folder does not exist, this is the path the app uses. Not for file access: the file plugin's
+/// scope is the usual path.
+#[tauri::command]
+fn shown_data_dir(app: tauri::AppHandle, name: String) -> Result<String, String> {
+    let dir = storage_dir(&app, &name)?;
+    #[cfg(windows)]
+    if let Ok(real) = dir.canonicalize() {
+        return Ok(without_verbatim_prefix(&real.to_string_lossy()));
+    }
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+/// Makes sure the folder of the channel's database exists and returns its path. The SQL plugin creates the database
+/// file but not the folder around it, and the webview has no file access of its own in a stable build.
+#[tauri::command]
+fn prepare_storage_dir(app: tauri::AppHandle, name: String) -> Result<String, String> {
+    let dir = storage_dir(&app, &name)?;
     create_private_dir(&dir)
         .map_err(|error| format!("Could not create {}: {error}", dir.display()))?;
     Ok(dir.to_string_lossy().into_owned())
@@ -346,6 +378,7 @@ pub fn run() {
             assistant_system_setup,
             primary_button_down,
             prepare_storage_dir,
+            shown_data_dir,
             credential_save,
             credential_load,
             credential_delete,
@@ -397,6 +430,21 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shows_a_real_path_as_file_explorer_writes_it() {
+        assert_eq!(
+            without_verbatim_prefix(
+                r"\\?\C:\Users\a\AppData\Local\Packages\p\LocalCache\Local\gemiredmine"
+            ),
+            r"C:\Users\a\AppData\Local\Packages\p\LocalCache\Local\gemiredmine"
+        );
+        assert_eq!(
+            without_verbatim_prefix(r"\\?\UNC\server\profiles\a"),
+            r"\\server\profiles\a"
+        );
+        assert_eq!(without_verbatim_prefix(r"C:\Users\a"), r"C:\Users\a");
+    }
 
     #[test]
     fn unset_or_empty_means_no_override() {

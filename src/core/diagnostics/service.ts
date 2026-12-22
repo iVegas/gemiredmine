@@ -7,6 +7,8 @@ import { DiagnosticsStore } from './store';
 export interface DevPreviewOptions {
   /** Per-channel data directory: settings, logs and feedback reports live here */
   dataDir: string;
+  /** Where the user finds that directory, when it is not at `dataDir`. Used in what the app shows, never for files. */
+  shownDataDir?: () => Promise<string>;
   /** How the files in the data directory are read and written */
   fs: DataFs;
   /** Whether this build offers the developer preview at all */
@@ -85,7 +87,7 @@ export class DevPreview {
     return {
       available: this.options.available,
       enabled: this.enabled,
-      dataDir: this.options.dataDir,
+      dataDir: await this.shownDataDir(),
       logBytes,
       pendingEntries: this.aggregator.pending,
     };
@@ -145,7 +147,7 @@ export class DevPreview {
 
     const logs = input.includeLogs ? await this.store.readRecent(FEEDBACK_LOG_BYTES) : '';
     const report = (text: string) => buildReport(input, this.options.environment, text);
-    const reportPath = await this.saveReport(report(logs));
+    const reportName = await this.saveReport(report(logs));
 
     const link = buildIssueLink({
       repositoryUrl: this.options.repositoryUrl,
@@ -156,7 +158,7 @@ export class DevPreview {
     });
     return {
       issueUrl: link.url,
-      reportPath,
+      reportPath: this.options.fs.join(await this.shownDataDir(), FEEDBACK_DIR, reportName),
       logsIncluded: input.includeLogs ? link.logsIncluded : 'none',
     };
   }
@@ -166,19 +168,26 @@ export class DevPreview {
     if (this.enabled) await this.flush();
   }
 
+  /** The directory as the user finds it. Asked each time: before the directory exists, its real place is not known. */
+  private async shownDataDir(): Promise<string> {
+    const { dataDir, shownDataDir } = this.options;
+    return shownDataDir ? shownDataDir().catch(() => dataDir) : dataDir;
+  }
+
+  /** Saves the report and returns its file name. */
   private async saveReport(markdown: string): Promise<string> {
     const { fs } = this.options;
     const directory = fs.join(this.options.dataDir, FEEDBACK_DIR);
     await fs.mkdirp(directory);
     const stamp = new Date(this.now()).toISOString().replace(/[:.]/g, '-');
-    const path = fs.join(directory, `feedback-${stamp}.md`);
-    await fs.writeText(path, markdown);
+    const name = `feedback-${stamp}.md`;
+    await fs.writeText(fs.join(directory, name), markdown);
 
     const reports = (await fs.list(directory)).filter(name => name.startsWith('feedback-')).sort();
     for (const old of reports.slice(0, Math.max(0, reports.length - FEEDBACK_REPORTS_KEPT))) {
       await fs.remove(fs.join(directory, old));
     }
-    return path;
+    return name;
   }
 
   private now(): number {

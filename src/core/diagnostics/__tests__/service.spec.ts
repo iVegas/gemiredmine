@@ -139,6 +139,23 @@ describe('DevPreview', () => {
     expect(readdirSync(join(dataDir, 'feedback'))).toHaveLength(10);
   });
 
+  it('shows where the directory really is, and keeps using its own path', async () => {
+    const shown = join('/packages', 'gemi', 'data');
+    const preview = await create({ shownDataDir: async () => shown });
+    expect((await preview.setEnabled(true)).dataDir).toBe(shown);
+    const { reportPath } = await preview.createFeedback({ title: 't', description: 'd', includeLogs: false });
+
+    const [report] = readdirSync(join(dataDir, 'feedback'));
+    expect(reportPath).toBe(join(shown, 'feedback', report as string));
+    expect(existsSync(shown)).toBe(false);
+  });
+
+  it('shows its own path when the real one cannot be found out', async () => {
+    const preview = await create({ shownDataDir: () => Promise.reject(new Error('no such command')) });
+
+    expect((await preview.status()).dataDir).toBe(dataDir);
+  });
+
   it('writes pending entries when turned off', async () => {
     const preview = await create();
     await preview.setEnabled(true);

@@ -55,7 +55,7 @@ Only one package is installed per channel, and one copy of it runs: starting it 
 the channel, and the packaged app's data is private to its identity, so channels never share settings.
 The app's database (`gemiredmine.db`: the servers the user added, and later the conversation history) is in
 that folder, and an upgrade in place keeps it. Windows stores the installed app's folder under
-`%LOCALAPPDATA%\Packages\<package family>\LocalCache\Local`; the app itself shows the path without that part.
+`%LOCALAPPDATA%\Packages\<package family>\LocalCache\Local`, and About shows that path.
 The webview keeps its own storage (local storage and caches, not Redmine data) in a folder named for the
 package identity, below the same `%LOCALAPPDATA%`.
 The API keys of the servers where the user chose "Remember me" are in Windows Credential Manager, named for the channel's identifier, not in
