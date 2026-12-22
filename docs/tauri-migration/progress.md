@@ -3,7 +3,7 @@
 **Start here.** This file says what is done, what is next, and how to check it. The reasoning and the full
 specification of the remaining work are in [`plan.md`](./plan.md).
 
-*Last updated 2026-12-21 (quieter end-to-end logs; see "Quieter end-to-end logs"). Before: 2026-12-20 (gate G6 as an end-to-end spec; see "Gate G6: an Electrobun-era data folder"). Before: 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
+*Last updated 2026-12-22 (gate G5 on a Windows runner; see "Gate G5: the MSIX upgrade"). Before: 2026-12-21 (quieter end-to-end logs; see "Quieter end-to-end logs"). Before: 2026-12-20 (gate G6 as an end-to-end spec; see "Gate G6: an Electrobun-era data folder"). Before: 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
 
 **Keep this file current.** Whoever does a step updates this file in the same pull request: the status table, the
 commit SHAs, anything that went differently from the plan, and what you learned about the environment. Put a decision
@@ -28,8 +28,9 @@ that changes in `plan.md`, with the reason.
 | PR 3a: rename `src/bun` to `src/core` | **implemented** | | Branch `claude/magical-edison-xa1bit`. One `refactor:` commit; tests (97 files, 1294) and `tsc` clean on dev and canary. `CHANNEL=stable npm test` fails before any test, because `package.json` is `1.0.0-rc.1` since the canary bump (not from the rename) |
 | PR 3b: end-to-end tests in containers | **merged** (pull request #57) | | Five spec files, ten tests; all pass on Ubuntu 22.04 and Fedora 45, each under weston and mutter, and on Windows since the fix below. G5 and G6 are not in it yet. See "PR 3b: end-to-end tests" |
 | WebDriver on Windows | **merged** (pull request #58) | | Branch `claude/e2e-windows-179754742824492`. The first full run failed every Windows session; the app now hands msedgedriver's settings to WebView2. See "The first full end-to-end run" |
-| Gate G6: Electrobun-era data folder | **implemented** | | Branch `claude/e2e-g6-179780004019903`. A sixth spec file, `data-continuity`. See "Gate G6: an Electrobun-era data folder" |
+| Gate G6: Electrobun-era data folder | **merged** (pull request #59) | | Branch `claude/e2e-g6-179780004019903`. A sixth spec file, `data-continuity`. See "Gate G6: an Electrobun-era data folder" |
 | Quieter end-to-end logs | **merged** (pull request #60) | | Branch `claude/e2e-quiet-logs-179785630420594`. A seat for headless weston, and the accessibility bus on Ubuntu. See "Quieter end-to-end logs" |
+| Gate G5: the MSIX upgrade | **implemented** | | Branch `claude/e2e-g5-179789722025551`. The Windows job of `e2e.yml` upgrades the published unstable package. The upgrade from Electrobun stays a manual check. See "Gate G5: the MSIX upgrade" |
 | Android on Tauri, retire Capacitor | **started: groundwork** | | Outline in `plan.md`. Done here: `android` in `PLATFORMS` and `BuildInfo`, About text, no window layer on Android (`isAndroidWebview`). **Not done, and not possible in this sandbox:** `tauri android init` (needs the Android SDK), the NDK build of `ring`, the APK. See "Android" below |
 
 PR 0 and PR 1 were one pull request on `claude/elegant-fermi-u669ds` (pull request #20, merged as `648fe5b`). Test suite: 35 files and 233
@@ -895,6 +896,44 @@ Wayland, with no X server. How to run them is under "Recipes", "End-to-end tests
   the canary's wait. *Since then: pull request #57's `e2e` check built the image and passed, `build-images.yml`
   published both images on `main`, and `e2e.yml` ran in full. The canary's wait has not run.*
 - **`image.sh`'s fallback that builds an image** was not run here; the images were built by hand.
+
+## Gate G5: the MSIX upgrade (2026-12-22)
+
+The Windows job of `e2e.yml` now ends with an upgrade in place, after the suite of the unpackaged app. It runs weekly
+and before a canary, not on pull requests.
+
+**What was built**
+- **`scripts/e2e/windows-upgrade.ps1`** trusts the published certificate, installs the published unstable build from
+  its real `.appinstaller` file, and packages this build (`package-windows.mjs`) as the next build number.
+- **`e2e/wdio.upgrade.conf.ts`** runs two spec files as one story. `upgrade/before.spec.ts` signs in to the published
+  build, turns the developer preview on and writes a log entry. The app is closed, the new package installed over it,
+  and the app started again. `upgrade/after.spec.ts` checks that the running executable is the new version's, that the
+  dashboard opens without a sign-in, that the preview is on, and that its log entry is there.
+- **Signing:** the job has no signing secrets and needs none. Windows accepts an upgrade by package name and
+  publisher, with a trusted certificate. A certificate made on the runner has the published package's publisher as its
+  subject.
+- **Driving a packaged app:** Windows starts it, so tauri-driver cannot, and it would not get tauri-driver's
+  environment. The variables that `automation.rs` reads are set for the runner's user, with a fixed debugging port, and
+  msedgedriver attaches to the running app (`debuggerAddress`). A published build from before pull request #58 cannot
+  be driven this way.
+- Both scripts refuse to run without `CI=true`: they trust a certificate and delete the app's data.
+
+**Verified**
+- `e2e.yml` on the branch: all six jobs pass. The upgrade went from the published 1.0.0.46 to 1.0.0.47, six of six
+  tests, 15 s for the two spec files.
+
+**Findings**
+- **Where the data lands (the plan asked).** Windows redirects the packaged app's folder: the app names
+  `%LOCALAPPDATA%\gemiredmine-unstable`, the files are in
+  `%LOCALAPPDATA%\Packages\<package family>\LocalCache\Local\gemiredmine-unstable`. The file plugin's scope check
+  works with it. About shows the first path, which a user does not find in Explorer.
+
+**Not covered**
+- The upgrade from an Electrobun install: once by hand, before the first stable release.
+- The package signed with the release certificate, and Windows fetching an update from the feed by itself. The first
+  package comes from the feed; the second is installed from a file.
+- Windows 11 itself: the runner is Windows Server.
+- The window layer on Windows (dragging a tab between windows) and the rest of the manual checklist.
 
 ## Gate G6: an Electrobun-era data folder (2026-12-20)
 
