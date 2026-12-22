@@ -32,7 +32,7 @@ Android builds are not part of the current release pipeline.
 
 ## ✨ Features
 
-- **Cross-Platform Support:** Native-feeling applications for Ubuntu and Windows (via Tauri 2) and Android (via Capacitor).
+- **Cross-Platform Support:** Native-feeling applications for Ubuntu and Windows and Android (via Tauri 2).
 - **Multi-Server Management:** Easily connect to and switch between multiple independent Redmine backend servers. The servers you add are kept for the next start, in a database in the settings folder. Passwords are never kept. With **Remember me on this computer** (checked by default, and chosen per server) only the API key is kept, in the system's credential store (Windows Credential Manager, or the Secret Service of GNOME Keyring and KDE Wallet), so you are signed in at the next start; without it, or where there is no credential store, you sign in again, and the form starts with the user name you used last time.
 - **Dashboard and View Tabs:** The dashboard is pinned as the first tab and previews your calendar and to-do list. Select a preview to open the full view in its own tab; every tab except the dashboard can be closed.
 - **Movable Tabs and View Windows:** Drag a tab to put it in another place, or press Ctrl+Shift+Page Up or Ctrl+Shift+Page Down. In the desktop app, drag a tab out of the window to open the view in a window of its own. To put it back, drag the tab in that window onto the main window's tabs and release it where the tab should go, or select **Move to main window**. Where the desktop reports window positions (Windows), you can also drag the window itself by its title bar onto the tabs. On Wayland your desktop decides where the new window opens, and the tab and the button are the ways back.
@@ -62,7 +62,7 @@ Once you have downloaded and installed **gemiredmine**, follow these steps to ge
 - **Backend:** TypeScript that talks to Redmine. Source code is located in `src/core/` (the folder name is historical). It runs inside the webview.
 - **Desktop wrapper:** Tauri 2. The Rust crate in `src-tauri/` only wires up Tauri's HTTP, file, opener, SQL and single-instance plugins and the system's credential store; the app is not written in Rust.
 - **Storage:** A SQLite database (`gemiredmine.db`) in each channel's settings folder, with versioned migrations, in `src/core/storage/`. It holds the configuration now and will hold the history of the Gemini conversations.
-- **Mobile wrapper:** Capacitor for Android synchronization.
+- **Android:** the same Tauri app. `tauri android init` generates the Gradle project at build time (`docker/android/Dockerfile`), so none is in the repository.
 - **Testing:** Vitest and `@testing-library/svelte` for unit tests, Playwright for UI/E2E testing.
 
 ## 🤝 Contributing
@@ -85,7 +85,7 @@ We welcome contributions! Please review our [`CONTRIBUTING.md`](./CONTRIBUTING.m
    - Desktop app: `npm run build:desktop`. Set `CHANNEL=stable|canary|unstable|dev` to build a channel. The default is `dev`. The executable is `src-tauri/target/release/<app name>`.
    - Linux Flatpak, in isolation: `docker build -f docker/flatpak/env.Dockerfile -t gemiredmine-flatpak-env .`, then `docker run --rm --privileged -v "$PWD:/work" -e CHANNEL=<channel> gemiredmine-flatpak-env scripts/release/flatpak-build.sh`, then `CHANNEL=<channel> node scripts/release/package-flatpak.mjs`. The host needs only Docker.
    - Windows 11 MSIX (on Windows): `set TARGET_PLATFORM=windows` (PowerShell: `$env:TARGET_PLATFORM='windows'`), then `CHANNEL=<channel>` with `npm run build:desktop` and `node scripts/release/package-windows.mjs`. It needs the Windows SDK tools; without `WINDOWS_SIGNING` the package is unsigned.
-   - Android (Capacitor): `npx cap sync android`
+   - Android APK, in isolation: the commands at the top of `docker/android/Dockerfile`. The APK is unsigned without the keystore secrets.
 
 On Linux the app runs natively on Wayland, and on X11 where that is the session, though X11 is not a target. The state of the Tauri migration is in [`docs/tauri-migration/`](./docs/tauri-migration/progress.md).
 

@@ -33,7 +33,7 @@ local tag. Push the commit only, and let the Stable workflow create the tag.
 
 ## Ongoing work
 
-The desktop shell moved from Electrobun to Tauri 2. What is left (tabs in windows of their own, Android on Tauri) and
+The desktop shell moved from Electrobun to Tauri 2. What is left (checks by hand before the first stable release) and
 how the move went are in [`docs/tauri-migration/`](./docs/tauri-migration/progress.md).
 
 ## Testing and checks
