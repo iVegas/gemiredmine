@@ -54,7 +54,8 @@ the App Installer feed when the app starts, every 8 hours, and upgrades the inst
 Only one package is installed per channel, and one copy of it runs: starting it again brings the open window forward. Settings live under `%LOCALAPPDATA%` in a folder named for
 the channel, and the packaged app's data is private to its identity, so channels never share settings.
 The app's database (`gemiredmine.db`: the servers the user added, and later the conversation history) is in
-that folder, and an upgrade in place keeps it.
+that folder, and an upgrade in place keeps it. Windows stores the installed app's folder under
+`%LOCALAPPDATA%\Packages\<package family>\LocalCache\Local`; the app itself shows the path without that part.
 The webview keeps its own storage (local storage and caches, not Redmine data) in a folder named for the
 package identity, below the same `%LOCALAPPDATA%`.
 The API keys of the servers where the user chose "Remember me" are in Windows Credential Manager, named for the channel's identifier, not in
@@ -177,7 +178,8 @@ and is not a target. The Flatpak does not choose between them (it sets no `GDK_B
   package), KDE Wallet, and a keyring that asks the user to unlock it have not been tried. The app waits at most 30 seconds for the credential store.
 - Task and log entry tabs show Redmine's text as typed: its markup is not rendered. They cannot be dragged into windows of their own.
 - Flatpak bundles are not signed, and are not yet on Flathub. Windows packages need signing secrets for their channel (see above).
-- The Linux update path has not been tested with a published release yet, and the Windows packages have not been
-  installed on a Windows machine by the pipeline (see the verification notes in the pull request).
+- The Linux update path has not been tested with a published release yet. On Windows the end-to-end tests install the
+  published unstable package and upgrade it to the current build, weekly and before a canary; canary and stable packages,
+  and an update that Windows fetches from the feed by itself, are not installed by the pipeline.
 - Windows on ARM and the Microsoft Store are not covered. winget is a possible next step.
 - Updates are verified only against the checksums published with each release.
