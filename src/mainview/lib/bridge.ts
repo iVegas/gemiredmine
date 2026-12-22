@@ -18,7 +18,7 @@ let desktopBackend: GemiBackend | null = null;
 
 /**
  * The backend, created on first use so that importing this module is safe elsewhere (tests, or the
- * Capacitor Android build, which has no way to reach Redmine yet).
+ * webview in a plain browser, which has no way to reach Redmine).
  *
  * Every window has its own backend and its own HTTP client. The developer preview is owned by the main
  * window, so a view window's backend hands its diagnostics over instead of opening one.

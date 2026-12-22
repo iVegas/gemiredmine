@@ -31,9 +31,6 @@
   },
   "homepage": "https://github.com/iVegas/gemiredmine#readme",
   "devDependencies": {
-    "@capacitor/android": "^8.5.3",
-    "@capacitor/cli": "^8.5.3",
-    "@capacitor/core": "^8.5.3",
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
