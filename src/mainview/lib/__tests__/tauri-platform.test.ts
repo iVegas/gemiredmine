@@ -380,6 +380,14 @@ describe('the platform', () => {
     expect(await platform.dataDir()).toBe('/tmp/portable');
   });
 
+  it('asks the Rust side where the folder really is, by the channel folder name', async () => {
+    const { invoke: invokeMock, platform } = await load(linuxEnvironment);
+    invokeMock.mockResolvedValueOnce('C:\\real');
+
+    expect(await platform.tauriPlatform().shownDataDir?.()).toBe('C:\\real');
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith('shown_data_dir', { name: buildInfo.dataDirName });
+  });
+
   it('asks the Rust side for its environment once', async () => {
     const { invoke: invokeMock, platform } = await load(linuxEnvironment);
     const backendPlatform = platform.tauriPlatform();

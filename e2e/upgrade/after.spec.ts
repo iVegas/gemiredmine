@@ -2,7 +2,7 @@ import { $, expect } from '@wdio/globals';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expectDashboard, openAbout, previewSwitch, previewValue } from '../support/app.ts';
-import { dataFolders, installedVersion, realDataFolder, runningExecutables } from '../support/windows-package.ts';
+import { installedVersion, realDataFolder, runningExecutables } from '../support/windows-package.ts';
 import { UPGRADE_MARKER } from './marker.ts';
 
 // The second half of gate G5: wdio.upgrade.conf.ts has installed this build over the published one and started it.
@@ -24,7 +24,8 @@ describe('this build, installed over the published one', () => {
   it('keeps the developer preview and its log', async () => {
     await openAbout();
     await expect(previewSwitch()).toHaveAttribute('aria-checked', 'true');
-    await expect(previewValue('Folder')).toHaveText(dataFolders().named);
+    // The path that File Explorer opens, not the one that Windows redirects.
+    await expect(previewValue('Folder')).toHaveText(realDataFolder());
     expect(readFileSync(join(realDataFolder(), 'logs', 'diagnostics.jsonl'), 'utf8')).toContain(UPGRADE_MARKER);
   });
 });

@@ -1,8 +1,8 @@
 import { browser, expect } from '@wdio/globals';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openAbout, previewSwitch, previewValue, signIn } from '../support/app.ts';
-import { dataFolders, installedVersion, realDataFolder, runningExecutables } from '../support/windows-package.ts';
+import { openAbout, previewSwitch, signIn } from '../support/app.ts';
+import { installedVersion, realDataFolder, runningExecutables } from '../support/windows-package.ts';
 import { UPGRADE_MARKER } from './marker.ts';
 
 // The first half of gate G5: a user of the published build signs in and turns the developer preview on.
@@ -20,7 +20,6 @@ describe('the published package', () => {
     await expect(previewSwitch()).toHaveAttribute('aria-checked', 'false');
     await previewSwitch().click();
     await expect(previewSwitch()).toHaveAttribute('aria-checked', 'true');
-    await expect(previewValue('Folder')).toHaveText(dataFolders().named);
 
     // Turning the preview off writes the entry; the upgrade must find it on.
     await browser.execute((marker: string) => {
