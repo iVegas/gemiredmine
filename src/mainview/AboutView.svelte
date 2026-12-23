@@ -1,6 +1,7 @@
 <script lang="ts">
   import { buildInfo } from '../shared/build-info.generated';
   import { DevPreviewPanel } from './dev-preview.generated';
+  import ThirdPartyLicenses from './components/ThirdPartyLicenses.svelte';
 
   export let onClose: () => void;
 
@@ -80,6 +81,8 @@
   {#if DevPreviewPanel}
     <DevPreviewPanel />
   {/if}
+
+  <ThirdPartyLicenses />
 
   <footer class="text-xs text-gray-500">Released under the MIT licence. Source: <a href={buildInfo.repositoryUrl} target="_blank" rel="noopener noreferrer" class="underline">{buildInfo.repositoryUrl}</a></footer>
 </div>

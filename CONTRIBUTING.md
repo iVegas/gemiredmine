@@ -43,6 +43,8 @@ how the move went are in [`docs/tauri-migration/`](./docs/tauri-migration/progre
 - `cargo test --manifest-path src-tauri/Cargo.toml --lib`, `cargo fmt --manifest-path src-tauri/Cargo.toml --check`
   and `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` check the Rust crate. Pull
   requests run them in CI; the crate needs the packages listed in the README's development setup.
+- After a change of dependencies, `npm run licenses` updates the third-party licence texts (`src/mainview/third-party-licenses.json`).
+  It needs Cargo. The tests or the build fail when the list is out of date.
 - The reusable build workflows run the unit tests and the type check before they package anything.
 - `scripts/e2e/run.sh all <ubuntu-22.04|fedora|arch> <weston|mutter>` runs the end-to-end tests (`e2e/`) against the
   built app in a container, on native Wayland with a real keyring. It needs only Docker. Pull requests run Ubuntu

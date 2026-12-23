@@ -32,6 +32,7 @@ export const config: WebdriverIO.Config = {
     './specs/detail-tabs.spec.ts',
     './specs/view-window.spec.ts',
     './specs/data-continuity.spec.ts',
+    './specs/about.spec.ts',
   ],
   maxInstances: 1,
   hostname: '127.0.0.1',
