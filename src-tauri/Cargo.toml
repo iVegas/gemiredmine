@@ -2,6 +2,7 @@
 name = "gemiredmine"
 version = "0.0.0"
 description = "Gemiredmine desktop shell. The version shipped to users comes from package.json."
+license = "MIT"
 edition = "2024"
 rust-version = "1.90"
 publish = false

@@ -41,9 +41,9 @@ describe('the pacman package', () => {
   });
 
   it('installs no file that another channel installs', () => {
-    const installed = (channel: string) => [...pkgbuild(infoFor(channel), { license: 'ISC' }).matchAll(/"\$pkgdir(\/[^"]+)"/g)].map(m => m[1]);
+    const installed = (channel: string) => [...pkgbuild(infoFor(channel), { license: 'MIT' }).matchAll(/"\$pkgdir(\/[^"]+)"/g)].map(m => m[1]);
     const all = Object.keys(CHANNELS).flatMap(installed);
-    expect(all).toHaveLength(Object.keys(CHANNELS).length * 3);
+    expect(all).toHaveLength(Object.keys(CHANNELS).length * 4);
     expect(new Set(all).size).toBe(all.length);
   });
 
@@ -53,19 +53,31 @@ describe('the pacman package', () => {
   });
 
   it('writes a PKGBUILD for the channel', () => {
-    const text = pkgbuild(infoFor('canary'), { license: 'ISC' });
+    const text = pkgbuild(infoFor('canary'), { license: 'MIT' });
     expect(text).toContain('pkgname=gemiredmine-canary\npkgver=1.0.0rc3\n');
     expect(text).toContain("pkgdesc='Redmine client (canary channel)'");
-    expect(text).toContain("license=('ISC')");
+    expect(text).toContain("license=('MIT')");
     expect(text).toContain("'webkit2gtk-4.1'");
     // The apostrophe in an optional dependency must not end the shell string.
     expect(text).toContain(`assistant'\\''s`);
   });
 
   it('names the desktop entry and the icon like the window, whose app id is the executable', () => {
-    const text = pkgbuild(infoFor('unstable'), { license: 'ISC' });
+    const text = pkgbuild(infoFor('unstable'), { license: 'MIT' });
     expect(text).toContain('/usr/share/applications/Gemiredmine-Unstable.desktop');
     expect(archDesktopEntry(infoFor('unstable'))).toContain('Exec=Gemiredmine-Unstable\nIcon=Gemiredmine-Unstable\n');
+  });
+});
+
+describe('the licence', () => {
+  it('is the same in the licence file, the packages and the About screen', () => {
+    const { license } = JSON.parse(read('package.json'));
+    expect(license).toBe('MIT');
+    expect(read('LICENSE')).toMatch(/^MIT License\n/);
+    expect(JSON.parse(read('package-lock.json')).packages[''].license).toBe(license);
+    expect(read('src-tauri', 'Cargo.toml')).toContain(`license = "${license}"`);
+    expect(read('src-tauri', 'plugins', 'credential-vault', 'Cargo.toml')).toContain(`license = "${license}"`);
+    expect(read('src', 'mainview', 'AboutView.svelte')).toContain(`Released under the ${license} licence`);
   });
 });
 

@@ -18,7 +18,7 @@ const info = deriveBuildInfo({ packageVersion: '1.0.0', channel: 'unstable', bui
 describe('the packaging facts', () => {
   it('give the developer the same name everywhere it is shown', () => {
     expect(bundlePackaging(info).publisher).toBe(PUBLISHER.name);
-    expect(metainfoXml(info, { appId: 'com.example.App', projectLicense: 'ISC' })).toContain(`<name>${PUBLISHER.name}</name>`);
+    expect(metainfoXml(info, { appId: 'com.example.App', projectLicense: 'MIT' })).toContain(`<name>${PUBLISHER.name}</name>`);
     const manifest = buildAppxManifest({
       identityName: info.identifier,
       publisher: 'CN=Gemiredmine',

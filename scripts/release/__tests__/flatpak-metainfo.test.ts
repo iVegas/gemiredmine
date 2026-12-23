@@ -9,7 +9,7 @@ import { deriveBuildInfo } from '../channels.mjs';
 
 const info = deriveBuildInfo({ packageVersion: '1.0.0', channel: 'unstable', buildNumber: 9, buildDate: '2026-10-27T10:00:00.000Z' });
 const appId = 'com.github.iVegas.Gemiredmine.Unstable';
-const xml = metainfoXml(info, { appId, projectLicense: 'ISC' });
+const xml = metainfoXml(info, { appId, projectLicense: 'MIT' });
 
 /** The file parsed by Python's XML parser. It fails on an unclosed tag or an unescaped character. */
 function wellFormed(text: string): boolean {
@@ -38,16 +38,16 @@ describe('the AppStream file of the Flatpak app', () => {
 
   it('names the developer, and the licence of the app and of the description', () => {
     expect(xml).toContain('<developer id="com.github.iVegas">');
-    expect(xml).toContain('<project_license>ISC</project_license>');
+    expect(xml).toContain('<project_license>MIT</project_license>');
     expect(xml).toContain('<metadata_license>CC0-1.0</metadata_license>');
   });
 
   it('takes the licence of the app from package.json', () => {
-    expect(packageLicense()).toBe('ISC');
+    expect(packageLicense()).toBe('MIT');
   });
 
   it('escapes what it is given, so that a name cannot break the file', () => {
-    const odd = metainfoXml({ ...info, productName: 'Git & <Redmine>' }, { appId, projectLicense: 'ISC' });
+    const odd = metainfoXml({ ...info, productName: 'Git & <Redmine>' }, { appId, projectLicense: 'MIT' });
 
     expect(odd).toContain('<name>Git &amp; &lt;Redmine&gt;</name>');
     expect(wellFormed(odd)).toBe(true);

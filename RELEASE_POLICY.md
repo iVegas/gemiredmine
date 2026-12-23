@@ -196,8 +196,7 @@ and is not a target. The Flatpak does not choose between them (it sets no `GDK_B
 - "Remember me" has been tried against GNOME Keyring in a headless session on Linux only. Windows Credential Manager (from an installed MSIX
   package), KDE Wallet, and a keyring that asks the user to unlock it have not been tried. The app waits at most 30 seconds for the credential store.
 - Task and log entry tabs show Redmine's text as typed: its markup is not rendered. They cannot be dragged into windows of their own.
-- The pacman package has been run in an Arch container only, on headless weston and mutter and without a GPU. Hyprland is not
-  tried: moving views between windows, and whether the keyring is unlocked after Omarchy's automatic login ("Remember me").
+- The pacman package is tested in an Arch container, and was tried once by hand on Omarchy.
 - Flatpak bundles are not signed, and are not yet on Flathub. Windows packages need signing secrets for their channel (see above).
 - The Linux update path has not been tested with a published release yet. On Windows the end-to-end tests install the
   published unstable package and upgrade it to the current build, weekly and before a canary; canary and stable packages,

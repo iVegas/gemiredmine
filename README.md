@@ -100,4 +100,4 @@ version are derived from it at build time (see `scripts/release/channels.mjs`).
 
 ## 📄 License
 
-This project is licensed under the [ISC License](./package.json).
+This project is licensed under the [MIT License](./LICENSE).

@@ -34,14 +34,11 @@ function runMakepkg(dir) {
   execFileSync('makepkg', args, { cwd: dir, env: { ...env, HOME: dir }, stdio: 'inherit', uid, gid });
 }
 
-/**
- * Stops on what namcap calls an error, such as a library whose package is not among the dependencies. One is let
- * through: Arch asks for the licence's text in the package, and the repository has no licence file to put there.
- */
+/** Stops on what namcap calls an error, such as a library whose package is not among the dependencies. */
 function check(packagePath) {
   const report = execFileSync('namcap', [packagePath], { encoding: 'utf8' });
   process.stdout.write(report);
-  const errors = report.split('\n').filter(line => / E: /.test(line) && !line.includes('require license files'));
+  const errors = report.split('\n').filter(line => / E: /.test(line));
   if (errors.length > 0) throw new Error(`namcap found errors in the package:\n${errors.join('\n')}`);
 }
 
@@ -73,6 +70,7 @@ export function packageArch({ env = process.env, root = ROOT } = {}) {
     chmodSync(join(work, info.appName), 0o755);
     copyFileSync(join(root, 'assets', 'icons', `${channel}.png`), join(work, `${info.appName}.png`));
     writeFileSync(join(work, `${info.appName}.desktop`), archDesktopEntry(info));
+    copyFileSync(join(root, 'LICENSE'), join(work, 'LICENSE'));
     writeFileSync(join(work, 'PKGBUILD'), pkgbuild(info, { license }));
     runMakepkg(work);
     copyFileSync(join(work, packageName), packagePath);

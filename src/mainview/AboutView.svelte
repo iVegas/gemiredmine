@@ -81,5 +81,5 @@
     <DevPreviewPanel />
   {/if}
 
-  <footer class="text-xs text-gray-500">Released under the ISC licence. Source: <a href={buildInfo.repositoryUrl} target="_blank" rel="noopener noreferrer" class="underline">{buildInfo.repositoryUrl}</a></footer>
+  <footer class="text-xs text-gray-500">Released under the MIT licence. Source: <a href={buildInfo.repositoryUrl} target="_blank" rel="noopener noreferrer" class="underline">{buildInfo.repositoryUrl}</a></footer>
 </div>
