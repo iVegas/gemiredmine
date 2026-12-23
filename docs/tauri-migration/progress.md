@@ -1025,8 +1025,10 @@ folder appeared under `%LOCALAPPDATA%`.
 - **The licence is MIT** (`LICENSE`); it was ISC, in `package.json` only. Builds published before stay under ISC.
 - **No manual upgrade from an Electrobun build.** The owner dropped this check, the open part of gate G5, as irrelevant.
 - **The NVIDIA check of gate G4 is left to the community's reports.** It does not block stable.
-- **Open:** the packages carry no licence texts of the npm packages and crates that are built into the app. MIT, BSD and
-  similar licences ask for them.
+- **Third-party licence texts are in the app**, on the About screen, for every platform. `npm run licenses` writes
+  `src/mainview/third-party-licenses.json` from the crates that the three release targets link and the npm packages that
+  Vite bundles. A test fails when `Cargo.lock` changed since, and a build fails when it bundles an npm package that is
+  not listed. The Android libraries (AndroidX, Material, Kotlin) are one entry, written by hand and not read from Gradle.
 
 ## The pacman package, for Arch and Omarchy (2026-12-22)
 

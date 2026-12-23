@@ -129,6 +129,9 @@ Dependencies are updated once before the first stable release, and afterwards on
 release candidate. Dependency updates go in their own `chore(deps)` commit so they are easy to
 review and revert.
 
+After an update run `npm run licenses` and commit the result: the licence texts of everything built into the app are on
+the About screen, and the tests or the build fail when the list is out of date.
+
 Tauri stays on the 2.12 line. The `@tauri-apps/*` npm packages are pinned exactly, and the crates in
 `src-tauri/Cargo.lock` move with them: update both in one `chore(deps)` commit, and keep each package on
 the same minor version as its crate (`scripts/release/__tests__/tauri-setup.test.ts` fails otherwise).
