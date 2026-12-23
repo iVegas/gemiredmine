@@ -3,7 +3,7 @@
 **Start here.** This file says what is done, what is next, and how to check it. The reasoning and the full
 specification of the remaining work are in [`plan.md`](./plan.md).
 
-*Last updated 2026-12-22 (Capacitor removed; see "Android"). Before: 2026-12-22 (gate G5 on a Windows runner; see "Gate G5: the MSIX upgrade"). Before: 2026-12-21 (quieter end-to-end logs; see "Quieter end-to-end logs"). Before: 2026-12-20 (gate G6 as an end-to-end spec; see "Gate G6: an Electrobun-era data folder"). Before: 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
+*Last updated 2026-12-23 (MIT licence; see "Decisions before stable"). Before: 2026-12-22 (Capacitor removed; see "Android"). Before: 2026-12-22 (gate G5 on a Windows runner; see "Gate G5: the MSIX upgrade"). Before: 2026-12-21 (quieter end-to-end logs; see "Quieter end-to-end logs"). Before: 2026-12-20 (gate G6 as an end-to-end spec; see "Gate G6: an Electrobun-era data folder"). Before: 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
 
 **Keep this file current.** Whoever does a step updates this file in the same pull request: the status table, the
 commit SHAs, anything that went differently from the plan, and what you learned about the environment. Put a decision
@@ -1020,6 +1020,14 @@ folder appeared under `%LOCALAPPDATA%`.
 - The released app is unchanged in behaviour, as far as tests show: the main window now comes from `setup` instead of
   Tauri's own start-up. The Windows and Linux smoke tests of the build workflows did not run on this branch.
 
+## Decisions before stable (2026-12-23)
+
+- **The licence is MIT** (`LICENSE`); it was ISC, in `package.json` only. Builds published before stay under ISC.
+- **No manual upgrade from an Electrobun build.** The owner dropped this check, the open part of gate G5, as irrelevant.
+- **The NVIDIA check of gate G4 is left to the community's reports.** It does not block stable.
+- **Open:** the packages carry no licence texts of the npm packages and crates that are built into the app. MIT, BSD and
+  similar licences ask for them.
+
 ## The pacman package, for Arch and Omarchy (2026-12-22)
 
 The owner asked for Omarchy support and chose pacman over the Flatpak: Omarchy installs and updates software with pacman
@@ -1033,9 +1041,9 @@ and the AUR. The Flatpak stays for other systems.
 - **The WebKit risk.** The Flatpak went back to GNOME 50 because GNOME 51's WebKit rendered no page on the Radeon 890M host.
   This package uses the system's WebKit. The owner opened a page in Epiphany (`webkitgtk-6.0` 2.54.3) on Omarchy, and it
   showed. Which GPU that machine has is not recorded, and the app itself has not been tried there.
-- **Not done:** a try on Hyprland (tabs dragged between windows, "Remember me" after the automatic login), and the AUR
-  package `gemiredmine-bin`, which waits for a stable release and the owner's AUR account. The repository has no licence
-  file, which Arch asks for with the ISC licence; `package-arch.mjs` lets that one finding through.
+- **On Omarchy:** the owner installed the package and reported that it works as expected (2026-12-23).
+- **Not done:** the AUR package `gemiredmine-bin`, which waits for a stable release and the owner's AUR account. The licence file
+  that Arch asks for is in the package since 2026-12-23.
 
 **Verified here:** the package installs on current Arch (WebKitGTK 2.54.5, weston 16, mutter 51) and the installed app passes
 all 15 end-to-end tests under weston and under mutter, the second as a normal user, as CI runs. Ubuntu 22.04 with weston
@@ -1152,7 +1160,7 @@ Verified here: `npm test` (68 files, 935 tests) and `npm run typecheck`.
 
 **Flatpak: the software centre shows the version (2026-10-27).** The Flatpak had no AppStream file, so GNOME Software showed
 the branch name (`master`) as the version, and no developer or licence. `scripts/release/flatpak-metainfo.mjs` writes
-`com.github.iVegas.<Channel>.metainfo.xml` with the build's version and date, the developer, the app licence (ISC, from
+`com.github.iVegas.<Channel>.metainfo.xml` with the build's version and date, the developer, the app licence (from
 `package.json`) and the description. The manifest installs it under `/app/share/metainfo`. The branch name is unchanged, so
 installs keep updating. A remote shows the new file once its AppStream index is regenerated (`flatpak build-update-repo`);
 an installed app shows it after a reinstall. Not checked on a host yet.

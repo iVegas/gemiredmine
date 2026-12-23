@@ -49,7 +49,7 @@ export const OPT_DEPENDS = Object.freeze([
 const quote = text => `'${text.replaceAll("'", `'\\''`)}'`;
 
 /**
- * The PKGBUILD. It packs three files that lie next to it: the executable, the icon and the desktop entry. The app is
+ * The PKGBUILD. It packs four files that lie next to it: the executable, the icon, the desktop entry and the licence. The app is
  * not compiled here: it comes from the Ubuntu 22.04 image, whose glibc is older than any Arch system's.
  */
 export function pkgbuild(info, { license }) {
@@ -72,6 +72,7 @@ export function pkgbuild(info, { license }) {
     `  install -Dm755 "$startdir/${appName}" "$pkgdir/usr/bin/${appName}"`,
     `  install -Dm644 "$startdir/${appName}.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/${appName}.png"`,
     `  install -Dm644 "$startdir/${appName}.desktop" "$pkgdir/usr/share/applications/${appName}.desktop"`,
+    `  install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/${archPackageName(info)}/LICENSE"`,
     '}',
     '',
   ].join('\n');

@@ -2,6 +2,7 @@
 name = "tauri-plugin-credential-vault"
 version = "0.1.0"
 description = "Keeps the Redmine API keys on Android, encrypted with the Android Keystore, with an optional fingerprint or face unlock."
+license = "MIT"
 edition = "2024"
 rust-version = "1.90"
 publish = false
