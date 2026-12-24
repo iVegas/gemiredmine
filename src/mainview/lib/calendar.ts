@@ -24,6 +24,24 @@ export function toDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+/** The date of a YYYY-MM-DD key, at midnight local time. */
+export function fromDateKey(key: string): Date {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+/** The day `days` after another one (before it when negative). */
+export function addDays(key: string, days: number): string {
+  const date = fromDateKey(key);
+  return toDateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days));
+}
+
+/** The seven days of the week a day is in, Monday first. */
+export function weekOf(key: string): string[] {
+  const monday = addDays(key, -((fromDateKey(key).getDay() + 6) % 7));
+  return WEEKDAY_LABELS.map((_, index) => addDays(monday, index));
+}
+
 /** First and last day of a month, both inclusive. `month` is 0-based. */
 export function monthBounds(year: number, month: number): { from: string; to: string } {
   return {
@@ -88,6 +106,12 @@ export function sumHours(entries: RedmineTimeEntry[]): number {
  */
 export function formatHours(hours: number): string {
   return `${Math.round(hours * 10000) / 10000} h`;
+}
+
+/** Hours as on a clock, such as 1:30. Rounded to the minute. */
+export function formatClock(hours: number): string {
+  const minutes = Math.round(hours * 60);
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 /**

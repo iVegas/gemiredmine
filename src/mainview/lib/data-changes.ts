@@ -11,3 +11,12 @@ export const redmineChanges = writable(0);
 export function noteRedmineChange(): void {
   redmineChanges.update((count) => count + 1);
 }
+
+/** Counts the writes that changed a task, for what shows tasks and not the time logged on them. */
+export const taskChanges = writable(0);
+
+/** Records one successful change of a task. It is a change of Redmine data as well. */
+export function noteTaskChange(): void {
+  taskChanges.update((count) => count + 1);
+  noteRedmineChange();
+}

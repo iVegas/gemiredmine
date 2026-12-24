@@ -1,21 +1,14 @@
 <script lang="ts">
   import type { ServerConnection } from './lib/store';
   import { formatHours, sumHours } from './lib/calendar';
-  import { formatDueDate } from './lib/todo';
-  import {
-    attachmentLink,
-    describeRelation,
-    formatBytes,
-    formatTimestamp,
-    historyEntries,
-    isTaskOverdue,
-    serverPage,
-    taskFacts,
-  } from './lib/task-details';
+  import { historyEntries, isTaskOverdue, serverPage, taskFacts } from './lib/task-details';
   import { createTaskScreen } from './lib/task-screen';
-  import { openLogEntry, openTask } from './lib/views';
   import EditTaskForm from './components/EditTaskForm.svelte';
   import LogTimeForm from './components/LogTimeForm.svelte';
+  import TaskFileList from './components/TaskFileList.svelte';
+  import TaskHistoryList from './components/TaskHistoryList.svelte';
+  import TaskLogList from './components/TaskLogList.svelte';
+  import TaskRelatedList from './components/TaskRelatedList.svelte';
 
   export let server: ServerConnection;
   export let taskId: number;
@@ -136,30 +129,7 @@
     {#if issue.parent || (issue.children ?? []).length > 0 || (issue.relations ?? []).length > 0}
       <section aria-labelledby="task-{taskId}-related" class="rounded-lg border border-gray-200 bg-white p-4 shadow">
         <h3 id="task-{taskId}-related" class="mb-2 font-semibold text-gray-900">Related tasks</h3>
-        <ul class="space-y-1 text-sm">
-          {#if issue.parent}
-            <li>
-              <span class="text-gray-500">Parent task</span>
-              <button type="button" class="font-mono text-blue-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" on:click={() => openTask(server.id, issue.parent!.id)}>#{issue.parent.id}</button>
-            </li>
-          {/if}
-          {#each issue.children ?? [] as child (child.id)}
-            <li>
-              <span class="text-gray-500">Subtask</span>
-              <button type="button" class="text-left text-blue-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" on:click={() => openTask(server.id, child.id)}>
-                <span class="font-mono">#{child.id}</span> {child.subject}
-              </button>
-              <span class="text-xs text-gray-500">{child.tracker.name}</span>
-            </li>
-          {/each}
-          {#each issue.relations ?? [] as relation (relation.id)}
-            {@const related = describeRelation(relation, issue.id)}
-            <li>
-              <span class="text-gray-500">{related.label}</span>
-              <button type="button" class="font-mono text-blue-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" on:click={() => openTask(server.id, related.otherId)}>#{related.otherId}</button>
-            </li>
-          {/each}
-        </ul>
+        <TaskRelatedList {server} {issue} />
       </section>
     {/if}
 
@@ -176,20 +146,7 @@
     {#if (issue.attachments ?? []).length > 0}
       <section aria-labelledby="task-{taskId}-files" class="rounded-lg border border-gray-200 bg-white p-4 shadow">
         <h3 id="task-{taskId}-files" class="mb-2 font-semibold text-gray-900">Files</h3>
-        <ul class="space-y-1 text-sm">
-          {#each issue.attachments ?? [] as file (file.id)}
-            {@const link = attachmentLink(server.url, file.content_url)}
-            <li>
-              {#if link}
-                <a href={link} target="_blank" rel="noopener noreferrer" class="text-blue-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">{file.filename}</a>
-              {:else}
-                {file.filename}
-              {/if}
-              <span class="text-xs text-gray-500">{formatBytes(file.filesize)} · {file.author.name} · {formatTimestamp(file.created_on)}</span>
-              {#if file.description}<p class="text-xs text-gray-600">{file.description}</p>{/if}
-            </li>
-          {/each}
-        </ul>
+        <TaskFileList {server} files={issue.attachments ?? []} />
       </section>
     {/if}
 
@@ -215,55 +172,12 @@
         <LogTimeForm {server} {taskId} project={issue.project} form={logForm} />
       {/if}
 
-      {#if $logsError}
-        <p class="text-sm text-gray-600">The time logged on this task cannot be shown: {$logsError}</p>
-      {:else if $logEntries.length === 0}
-        <p class="text-sm text-gray-500">No time has been logged on this task.</p>
-      {:else}
-        <ul class="divide-y divide-gray-100 text-sm">
-          {#each $logEntries as entry (entry.id)}
-            <li>
-              <button
-                type="button"
-                class="flex w-full flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5 text-left hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                on:click={() => openLogEntry(server.id, entry.id)}
-              >
-                <time datetime={entry.spent_on} class="w-28 shrink-0 text-gray-700">{formatDueDate(entry.spent_on)}</time>
-                <span class="w-14 shrink-0 font-medium text-gray-900">{formatHours(entry.hours)}</span>
-                <span class="text-gray-600">{entry.user.name} · {entry.activity.name}</span>
-                {#if entry.comments}<span class="min-w-0 basis-full truncate text-gray-500 sm:basis-auto">{entry.comments}</span>{/if}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
+      <TaskLogList {server} entries={$logEntries} error={$logsError} />
     </section>
 
     <section aria-labelledby="task-{taskId}-history" class="rounded-lg border border-gray-200 bg-white p-4 shadow">
       <h3 id="task-{taskId}-history" class="mb-2 font-semibold text-gray-900">History</h3>
-      {#if history.length === 0}
-        <p class="text-sm text-gray-500">Nothing has been said or changed on this task.</p>
-      {:else}
-        <ol class="space-y-4">
-          {#each history as entry (entry.id)}
-            <li class="border-l-2 border-gray-200 pl-3 text-sm">
-              <p class="text-gray-600">
-                <span class="font-medium text-gray-900">{entry.author}</span>
-                <time datetime={entry.when}>{formatTimestamp(entry.when)}</time>
-                {#if entry.isPrivate}<span class="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Private</span>{/if}
-              </p>
-              {#if entry.changes.length > 0}
-                <ul class="mt-1 list-disc pl-5 text-gray-700">
-                  {#each entry.changes as change}<li>{change}</li>{/each}
-                </ul>
-              {/if}
-              {#if entry.notes}
-                <div class="mt-1 whitespace-pre-wrap break-words text-gray-800">{entry.notes}</div>
-              {/if}
-            </li>
-          {/each}
-        </ol>
-      {/if}
+      <TaskHistoryList {history} />
     </section>
   {/if}
 </section>

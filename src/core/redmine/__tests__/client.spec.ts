@@ -209,6 +209,18 @@ describe('RedmineClient', () => {
     expect(requestedUrl(3).searchParams.has('project_id')).toBe(false);
   });
 
+  it('asks for issues by number in parts of a hundred, open and closed, and not at all for none', async () => {
+    vi.mocked(global.fetch).mockImplementation(async () => jsonResponse({ issues: [{ id: 1 }], total_count: 1, offset: 0, limit: 100 }));
+
+    expect(await client.getIssuesById([])).toEqual([]);
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    expect(await client.getIssuesById(Array.from({ length: 101 }, (_, index) => index + 1))).toHaveLength(2);
+    expect(requestedUrl(0).searchParams.get('issue_id')!.split(',')).toHaveLength(100);
+    expect(requestedUrl(0).searchParams.get('status_id')).toBe('*');
+    expect(requestedUrl(1).searchParams.get('issue_id')).toBe('101');
+  });
+
   it('refuses a project id that is not a whole number before it reaches the server', async () => {
     await expect(client.getAssignedTasks(Number.NaN)).rejects.toThrow('NaN is not a Redmine id.');
     expect(global.fetch).not.toHaveBeenCalled();

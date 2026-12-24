@@ -30,6 +30,7 @@ export const config: WebdriverIO.Config = {
     './specs/restart.spec.ts',
     './specs/single-instance.spec.ts',
     './specs/detail-tabs.spec.ts',
+    './specs/workbench.spec.ts',
     './specs/view-window.spec.ts',
     './specs/data-continuity.spec.ts',
     './specs/about.spec.ts',

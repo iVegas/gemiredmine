@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  addDays,
   buildMonthGrid,
+  formatClock,
   groupLogsByDay,
   groupTasksByDay,
   monthBounds,
@@ -8,6 +10,7 @@ import {
   formatHours,
   parseHours,
   toDateKey,
+  weekOf,
 } from '../calendar';
 import type { RedmineIssue, RedmineTimeEntry } from '../../../core/redmine/types';
 
@@ -120,5 +123,24 @@ describe('parseHours', () => {
 
   it.each(['', '0', '0.00', '0:00', '-1', '1h', '1h30', '1.5.2', 'abc', '1:60', '1:5', '1000.5'])('refuses %s', text => {
     expect(parseHours(text)).toBeNull();
+  });
+});
+
+describe('days and weeks', () => {
+  it('moves over months, years and changes of the clocks', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+    expect(addDays('2026-10-20', 14)).toBe('2026-11-03');
+  });
+
+  it('gives the week of a day from Monday to Sunday', () => {
+    const week = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'];
+    for (const day of week) expect(weekOf(day)).toEqual(week);
+  });
+});
+
+describe('formatClock', () => {
+  it.each([[0, '0:00'], [0.5, '0:30'], [1.0833, '1:05'], [1.9999, '2:00'], [10.25, '10:15']])('writes %s hours as %s', (hours, text) => {
+    expect(formatClock(hours)).toBe(text);
   });
 });

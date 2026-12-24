@@ -1,0 +1,28 @@
+/*
+ * The Workbench theme's colours. The screens and forms that every theme shares are written with Tailwind's blue (what can
+ * be clicked) and gray (everything else); inside this theme those two scales are a green and a gray with a little of it,
+ * so the shared parts look like they belong here.
+ */
+.theme-workbench {
+  --color-blue-50: #eef6f2;
+  --color-blue-100: #d5e3dc;
+  --color-blue-200: #b5d0c3;
+  --color-blue-300: #86b3a0;
+  --color-blue-400: #4f8f76;
+  --color-blue-500: #1d7a5b;
+  --color-blue-600: #0b6248;
+  --color-blue-700: #084a36;
+  --color-blue-800: #063a2b;
+  --color-blue-900: #042a1f;
+
+  --color-gray-50: #f5f8f6;
+  --color-gray-100: #eef2f0;
+  --color-gray-200: #dde4e0;
+  --color-gray-300: #bcc8c2;
+  --color-gray-400: #8a9991;
+  --color-gray-500: #5c6a63;
+  --color-gray-600: #4b5953;
+  --color-gray-700: #36433d;
+  --color-gray-800: #25302b;
+  --color-gray-900: #17211d;
+}

@@ -7,12 +7,13 @@
 // Endpoints (Redmine REST API subset the app uses):
 //   GET /users/current.json   Basic alice:secret, or X-Redmine-API-Key: <API_KEY>; anything else gets 401;
 //     with ?include=memberships, the projects the user is a member of (every project of the server)
-//   GET /issues.json          130 open issues assigned to the user; limit/offset paging, due_date, sort and project_id filters
+//   GET /issues.json          130 open issues assigned to the user; limit/offset paging, due_date, sort, issue_id and project_id filters
 //   GET /time_entries.json    the user's time entries of the last 60 days; limit/offset paging, from/to, issue_id and project_id filters
 //   GET /issues/<id>.json     one issue, with ?include=journals,attachments,children,relations; 404 for an id that does not exist
 //   GET /time_entries/<id>.json   one time entry; 404 for an id that does not exist
 //   POST /time_entries.json   logs time: {"time_entry": {issue_id, spent_on, hours, activity_id, comments}}; 201 with the entry, 422 with errors
 //   PUT /time_entries/<id>.json   changes one of the user's entries; 204. Another user's entry is 403, as Redmine refuses it.
+//   DELETE /time_entries/<id>.json   removes one of the user's entries; 204
 //   PUT /issues/<id>.json   changes an issue: {"issue": {subject, description, status_id, priority_id, start_date, due_date, done_ratio, estimated_hours, notes}};
 //     204. Issues every fourth id is assigned to someone else, and those are 403. Changes are kept for the life of the server.
 //   GET /issue_statuses.json, /trackers.json, /enumerations/issue_priorities.json, /enumerations/time_entry_activities.json
@@ -260,7 +261,8 @@ export function createMockRedmine({ delayMs = 31_000, today = new Date().toISOSt
     const logsTime = request.method === 'POST' && pathname === '/time_entries.json';
     const changesEntry = request.method === 'PUT' && /^\/time_entries\/\d+\.json$/.test(pathname);
     const changesIssue = request.method === 'PUT' && /^\/issues\/\d+\.json$/.test(pathname);
-    if (request.method !== 'GET' && !logsTime && !changesEntry && !changesIssue) {
+    const deletesEntry = request.method === 'DELETE' && /^\/time_entries\/\d+\.json$/.test(pathname);
+    if (request.method !== 'GET' && !logsTime && !changesEntry && !changesIssue && !deletesEntry) {
       response.writeHead(405).end();
       return;
     }
@@ -277,6 +279,10 @@ export function createMockRedmine({ delayMs = 31_000, today = new Date().toISOSt
       updateTimeEntry(response, Number(pathname.match(/\d+/)[0]), body);
       return;
     }
+    if (deletesEntry) {
+      deleteTimeEntry(response, Number(pathname.match(/\d+/)[0]));
+      return;
+    }
     if (changesIssue) {
       updateIssue(response, Number(pathname.match(/\d+/)[0]), body);
       return;
@@ -291,6 +297,8 @@ export function createMockRedmine({ delayMs = 31_000, today = new Date().toISOSt
       if (due) list = list.filter((issue) => inRange(issue.due_date, due));
       const projectId = query.get('project_id');
       if (projectId) list = list.filter((issue) => issue.project.id === Number(projectId));
+      const ids = query.get('issue_id')?.split(',').map(Number);
+      if (ids) list = list.filter((issue) => ids.includes(issue.id));
       if (query.get('sort') === 'priority:desc') {
         list = [...list].sort((a, b) => b.priority.id - a.priority.id || a.id - b.id);
       }
@@ -349,6 +357,15 @@ export function createMockRedmine({ delayMs = 31_000, today = new Date().toISOSt
     if (input.spent_on !== undefined) entry.spent_on = input.spent_on;
     if (input.activity_id !== undefined) entry.activity = ACTIVITIES.find((activity) => activity.id === Number(input.activity_id));
     if (input.comments !== undefined) entry.comments = String(input.comments);
+    response.writeHead(204).end();
+  }
+
+  /** Removes a time entry. As Redmine does, the user may remove only the entries they logged. */
+  function deleteTimeEntry(response, id) {
+    const index = timeEntries.findIndex((candidate) => candidate.id === id);
+    if (index === -1) return void response.writeHead(404).end();
+    if (timeEntries[index].user.id !== USER.id) return void response.writeHead(403).end();
+    timeEntries.splice(index, 1);
     response.writeHead(204).end();
   }
 

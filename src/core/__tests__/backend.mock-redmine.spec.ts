@@ -111,6 +111,30 @@ describe('the backend against a Redmine server', () => {
     expect(entries.every((entry) => entry.project.id === website.id)).toBe(true);
   });
 
+  it('finds tasks by their numbers, and leaves out those that do not exist', async () => {
+    const tasks = await backend.listTasksById({ baseUrl, apiKey: API_KEY }, [3, 77, 9999]);
+    expect(tasks.map(({ id, subject }) => [id, subject])).toEqual([[3, 'Task 3'], [77, 'Task 77']]);
+    expect(await backend.listTasksById({ baseUrl, apiKey: API_KEY }, [])).toEqual([]);
+  });
+
+  it('changes one field of a task and leaves the others as they are', async () => {
+    const access = { baseUrl, apiKey: API_KEY };
+    const before = (await backend.getTask(access, 9)).issue;
+    await backend.updateTask(access, 9, { statusId: 2 });
+    const after = (await backend.getTask(access, 9)).issue;
+    expect(after).toEqual({ ...before, status: { id: 2, name: 'In progress', is_closed: false } });
+  });
+
+  it('removes a log entry', async () => {
+    const access = { baseUrl, apiKey: API_KEY };
+    const day = { from: '2026-10-11', to: '2026-10-11' };
+    await backend.createLogEntry(access, { taskId: 5, spentOn: day.from, hours: 1, activityId: 8, comments: '' });
+    const [entry] = await backend.listTimeEntries(access, day);
+    await backend.deleteLogEntry(access, entry.id);
+    expect(await backend.listTimeEntries(access, day)).toEqual([]);
+    await expect(backend.deleteLogEntry(access, entry.id)).rejects.toThrow('404');
+  });
+
   it('tells a server that moved from wrong credentials, when the HTTP client does not follow redirects', async () => {
     const strict = backendWith({ fetch: (url, init) => fetch(url, { ...init, redirect: 'manual' }) });
 

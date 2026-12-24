@@ -1,6 +1,6 @@
 import type { GemiBackend } from '../../shared/backend';
 import { backend } from './bridge';
-import { noteRedmineChange } from './data-changes';
+import { noteRedmineChange, noteTaskChange } from './data-changes';
 
 // The UI reaches the backend only through this object, so a different shell can put a different
 // backend behind it. In the desktop app it runs in this webview, see bridge.ts.
@@ -12,6 +12,7 @@ export const redmineApi: GemiBackend = {
   // The arguments are passed on as they were given, so a call without a project scope stays a call without one.
   listAssignedTasks: (...args) => backend().listAssignedTasks(...args),
   listMyProjects: (access) => backend().listMyProjects(access),
+  listTasksById: (access, taskIds) => backend().listTasksById(access, taskIds),
   getTask: (access, taskId) => backend().getTask(access, taskId),
   listTaskLogEntries: (access, taskId) => backend().listTaskLogEntries(access, taskId),
   getLogEntry: (access, entryId) => backend().getLogEntry(access, entryId),
@@ -22,10 +23,15 @@ export const redmineApi: GemiBackend = {
     noteRedmineChange();
     return updated;
   },
+  deleteLogEntry: async (access, entryId) => {
+    const deleted = await backend().deleteLogEntry(access, entryId);
+    noteRedmineChange();
+    return deleted;
+  },
   listTaskOptions: (access) => backend().listTaskOptions(access),
   updateTask: async (access, taskId, changes) => {
     const updated = await backend().updateTask(access, taskId, changes);
-    noteRedmineChange();
+    noteTaskChange();
     return updated;
   },
   createLogEntry: async (access, entry) => {

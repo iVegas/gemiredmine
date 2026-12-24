@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import AddServerForm from './AddServerForm.svelte';
   import AssistantSettings from './components/AssistantSettings.svelte';
+  import ThemeSettings from './components/ThemeSettings.svelte';
   import { redmineApi } from './lib/api';
   import { servers, activeServerId, removeServer, remembersSignIn, updateServer, type ServerConnection } from './lib/store';
   import { openView } from './lib/views';
@@ -280,6 +281,8 @@
       {/each}
     </ul>
   </section>
+
+  <ThemeSettings />
 
   {#if biometric}
     <section aria-labelledby="settings-security-heading" class="rounded-lg border border-gray-200 bg-white p-4 shadow">

@@ -5,6 +5,9 @@
   import { openView, type ViewId } from './lib/views';
   import { buildInfo } from '../shared/build-info.generated';
 
+  /** Which edge of the button the menu lines up with. It opens towards the middle of the window. */
+  export let align: 'left' | 'right' = 'right';
+
   let open = false;
   let root: HTMLElement;
   let trigger: HTMLButtonElement;
@@ -63,7 +66,7 @@
       id="user-menu-panel"
       role="region"
       aria-label="Account and servers"
-      class="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-gray-200 bg-white p-4 shadow-lg space-y-4"
+      class="absolute {align === 'left' ? 'left-0' : 'right-0'} z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-gray-200 bg-white p-4 shadow-lg space-y-4"
     >
       {#if $activeServer}
         <section aria-labelledby="user-menu-server-heading" class="space-y-1">

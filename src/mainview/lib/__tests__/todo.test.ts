@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { filterTasksByProject, groupTasksByPriority, isOverdue, formatDueDate, listProjects } from '../todo';
+import { describeDue, filterTasksByProject, findTasks, groupTasksByDue, taskNumber, groupTasksByPriority, isOverdue, formatDueDate, listProjects } from '../todo';
 import type { RedmineIssue } from '../../../core/redmine/types';
 
 const urgent = { id: 4, name: 'Urgent' };
@@ -80,5 +80,71 @@ describe('formatDueDate', () => {
     const expected = new Date(2026, 0, 1).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
     expect(formatDueDate('2026-01-01')).toBe(expected);
+  });
+});
+
+describe('groupTasksByDue', () => {
+  // 2026-12-23 is a Wednesday, so its week ends on Sunday the 27th.
+  const today = '2026-12-23';
+
+  it('groups by how soon a task is due, soonest first, and leaves out empty groups', () => {
+    const groups = groupTasksByDue(
+      [task(1, high, '2026-12-28'), task(2, high), task(3, high, '2026-12-27'), task(4, high, '2026-12-01'), task(5, high, '2026-12-24')],
+      today
+    );
+    expect(groups.map(({ name, tasks }) => [name, tasks.map(({ id }) => id)])).toEqual([
+      ['Overdue', [4]],
+      ['This week', [5, 3]],
+      ['Later', [1]],
+      ['No due date', [2]],
+    ]);
+  });
+
+  it('keeps the order of the server, highest priority first, for tasks due on the same day', () => {
+    const [group] = groupTasksByDue([task(9, urgent, today), task(2, normal, today)], today);
+    expect([group.name, ...group.tasks.map(({ id }) => id)]).toEqual(['Today', 9, 2]);
+  });
+});
+
+describe('describeDue', () => {
+  it.each([
+    ['2026-12-23', 'today'],
+    ['2026-12-24', 'tomorrow'],
+    ['2026-12-22', '1 day late'],
+    ['2026-12-01', '22 days late'],
+  ])('says %s as "%s"', (due, text) => {
+    expect(describeDue(due, '2026-12-23')).toBe(text);
+  });
+
+  it('counts whole days over a change of the clocks', () => {
+    expect(describeDue('2026-03-01', '2026-04-01')).toBe('31 days late');
+    expect(describeDue('2026-10-01', '2026-11-30')).toBe('60 days late');
+  });
+
+  it('names the year only when it is another one', () => {
+    expect(describeDue('2026-12-30', '2026-12-23')).not.toContain('2026');
+    expect(describeDue('2027-01-08', '2026-12-23')).toContain('2027');
+  });
+});
+
+describe('findTasks', () => {
+  const tasks = [{ ...task(12, high), subject: 'Fix the login form' }, { ...task(120, high), subject: 'Form for photos' }, { ...task(7, high), subject: 'Release 12' }];
+  const ids = (text: string) => findTasks(tasks, text).map(({ id }) => id);
+
+  it('finds every word of a title, in any order and case', () => {
+    expect(ids('FORM login')).toEqual([12]);
+    expect(ids(' form ')).toEqual([12, 120]);
+    expect(ids('')).toEqual([12, 120, 7]);
+  });
+
+  it('finds a number by its start, with and without #, and in titles', () => {
+    expect(ids('12')).toEqual([12, 120, 7]);
+    expect(ids('#120')).toEqual([120]);
+  });
+});
+
+describe('taskNumber', () => {
+  it.each([['12', 12], ['#12', 12], [' #7 ', 7], ['0', null], ['12a', null], ['', null], ['1 2', null]])('reads "%s" as %s', (text, number) => {
+    expect(taskNumber(text)).toBe(number);
   });
 });
