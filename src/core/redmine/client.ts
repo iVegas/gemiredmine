@@ -301,6 +301,23 @@ export class RedmineClient {
     );
   }
 
+  /** The issues with these ids, open or closed, whoever they are assigned to. Ones the user may not see are left out. */
+  async getIssuesById(ids: number[]): Promise<RedmineIssue[]> {
+    const issues: RedmineIssue[] = [];
+    // The ids are part of the address, which servers limit in length, so a long list is asked for in parts.
+    for (let start = 0; start < ids.length; start += PAGE_SIZE) {
+      const part = ids.slice(start, start + PAGE_SIZE).map((id) => recordId(id)).join(',');
+      issues.push(
+        ...(await this.fetchAllPages<IssuesResponse, RedmineIssue>(
+          '/issues.json',
+          { issue_id: part, status_id: '*' },
+          (response) => response.issues
+        ))
+      );
+    }
+    return issues;
+  }
+
   /**
    * One issue, with its history, attachments, subtasks and relations. Redmine answers 404 for an issue that does not
    * exist and for one the user may not see.
@@ -332,8 +349,13 @@ export class RedmineClient {
     });
   }
 
+  /** Removes a time entry. Redmine refuses it with 403 when the user may not change it. */
+  async deleteTimeEntry(id: number): Promise<void> {
+    await this.request<unknown>(`/time_entries/${recordId(id)}.json`, { method: 'DELETE' });
+  }
+
   /** Changes an issue. Redmine refuses it with 403 when the user may not change it. Redmine answers 204. */
-  async updateIssue(id: number, changes: IssueChanges): Promise<void> {
+  async updateIssue(id: number, changes: Partial<IssueChanges>): Promise<void> {
     await this.request<unknown>(`/issues/${recordId(id)}.json`, {
       method: 'PUT',
       body: JSON.stringify({ issue: changes })

@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { THEMES, themeById } from '../../themes';
+import { THEMES, themeById, themesFor } from '../../themes';
 
 /** The module as a new start of the app loads it. */
 async function freshStart() {
@@ -29,6 +29,15 @@ describe('the chosen theme', () => {
     const { chooseTheme, themeId } = await freshStart();
     chooseTheme('plain');
     expect(get(themeId)).toBe('plain');
+  });
+});
+
+describe('themesFor', () => {
+  it('leaves the themes that are still being tried out of the stable version', () => {
+    expect(themesFor('stable').map(({ id }) => id)).toEqual(['plain']);
+    for (const channel of ['canary', 'unstable', 'dev'] as const) {
+      expect(themesFor(channel).map(({ id }) => id)).toEqual(['plain', 'workbench']);
+    }
   });
 });
 

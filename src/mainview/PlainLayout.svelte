@@ -4,7 +4,7 @@
   import AssistantDock from './components/AssistantDock.svelte';
   import ProjectSelector from './ProjectSelector.svelte';
   import UserMenu from './UserMenu.svelte';
-  import ServerLogin from './ServerLogin.svelte';
+  import SignInGate from './SignInGate.svelte';
   import DashboardView from './DashboardView.svelte';
   import CalendarView from './CalendarView.svelte';
   import TodoView from './TodoView.svelte';
@@ -14,7 +14,7 @@
   import RecordPanel from './RecordPanel.svelte';
   import ApprovalNotice from './ApprovalNotice.svelte';
   import StorageNotice from './StorageNotice.svelte';
-  import { credentialProblem, credentialsRestoring } from './lib/credentials';
+  import { credentialProblem } from './lib/credentials';
   import { storageProblem } from './lib/persistence';
   import { activeServer, activeProject } from './lib/store';
   import { activeView, closeView, isDetailView, needsServer, openViews, viewPanelId, viewTabId, type ViewId } from './lib/views';
@@ -86,27 +86,18 @@
         {#if isDetailView(view)}
           <!-- A task or a log entry belongs to the server it was opened on, not to the server in use. -->
           <RecordPanel {view} active={view === $activeView} />
-        {:else if needsServer(view) && !$activeServer}
-          <p class="text-gray-600">Choose a server from the user menu to see its data.</p>
-        {:else if needsServer(view) && !$activeServer?.apiToken}
-          <!-- One sign-in form at a time, in whichever server view is showing. -->
-          {#if view === $activeView && $activeServer}
-            {#if $credentialsRestoring}
-              <!-- The saved sign-ins are being read, so the form would only flash up. -->
-              <p role="status" class="text-gray-600">Reading your saved sign-ins…</p>
+        {:else if needsServer(view)}
+          <SignInGate server={$activeServer} active={view === $activeView}>
+            {#if !$activeServer}
+              <!-- Nothing: the gate says so. -->
+            {:else if view === 'dashboard'}
+              <DashboardView server={$activeServer} project={$activeProject} />
+            {:else if view === 'calendar'}
+              <CalendarView server={$activeServer} project={$activeProject} />
             {:else}
-              <!-- Another server gets a fresh form, so one server's user name is not offered to the next. -->
-              {#key $activeServer.id}
-                <ServerLogin server={$activeServer} />
-              {/key}
+              <TodoView server={$activeServer} project={$activeProject} />
             {/if}
-          {/if}
-        {:else if view === 'dashboard' && $activeServer}
-          <DashboardView server={$activeServer} project={$activeProject} />
-        {:else if view === 'calendar' && $activeServer}
-          <CalendarView server={$activeServer} project={$activeProject} />
-        {:else if view === 'todo' && $activeServer}
-          <TodoView server={$activeServer} project={$activeProject} />
+          </SignInGate>
         {:else if view === 'assistant'}
           <AssistantView />
         {:else if view === 'settings'}

@@ -1,9 +1,10 @@
+import { get } from 'svelte/store';
 import type { ServerAccess } from '../../shared/backend';
-import type { RedmineIssue, RedmineTimeEntry } from '../../core/redmine/types';
+import type { RedmineIssue, RedmineReference, RedmineTimeEntry } from '../../core/redmine/types';
 import { redmineApi } from './api';
 import { monthBounds } from './calendar';
 import { accessTo, createLoader } from './loader';
-import type { ServerConnection } from './store';
+import { projectSelection, selectProject, type ServerConnection } from './store';
 
 // What the screens load, apart from how a theme shows it. Each function gives a loader of its own, for one component.
 // `load` does nothing while the user is not signed in to the server.
@@ -58,4 +59,46 @@ export function createDayLog() {
       if (access && day) await load(access, day);
     },
   };
+}
+
+/** The time the user logged between two days, YYYY-MM-DD, both included. */
+export function createRangeLog() {
+  const { load, ...state } = createLoader(
+    (access: ServerAccess, from: string, to: string) => redmineApi.listTimeEntries(access, { from, to }),
+    [] as RedmineTimeEntry[]
+  );
+  return {
+    ...state,
+    async load(server: ServerConnection, from: string, to: string) {
+      const access = accessTo(server);
+      if (access) await load(access, from, to);
+    },
+  };
+}
+
+/** The projects the user takes part in on a server. A chosen project that is no longer one of them is let go. */
+export function createProjectList() {
+  const { load, ...state } = createLoader(
+    async (access: ServerAccess, serverId: string) => {
+      const projects = await redmineApi.listMyProjects(access);
+      // A project that the user is no longer a member of is not kept: the views go back to every project.
+      const chosen = get(projectSelection)[serverId];
+      if (chosen && !projects.some((project) => project.id === chosen.id)) selectProject(serverId, null);
+      return { serverId, projects };
+    },
+    { serverId: '', projects: [] as RedmineReference[] }
+  );
+  return {
+    ...state,
+    async load(server: ServerConnection) {
+      const access = accessTo(server);
+      if (access) await load(access, server.id);
+    },
+  };
+}
+
+/** The projects to offer: the chosen one is among them even before the list has loaded, so the screen shows what it uses. */
+export function withChosenProject(projects: RedmineReference[], chosen: RedmineReference | null): RedmineReference[] {
+  if (!chosen || projects.some((project) => project.id === chosen.id)) return projects;
+  return [...projects, chosen].sort((a, b) => a.name.localeCompare(b.name));
 }

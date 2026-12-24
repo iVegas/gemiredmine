@@ -155,6 +155,11 @@ export interface GemiBackend {
   listAssignedTasks(access: ServerAccess, scope?: ProjectScope): Promise<RedmineIssue[]>;
   /** The projects the user takes part in on this server, which are the ones they are a member of, by name. */
   listMyProjects(access: ServerAccess): Promise<RedmineReference[]>;
+  /**
+   * The tasks with these numbers, open or closed and whoever they are assigned to. Time entries name their task by its
+   * number alone, so this says what the tasks are called. Tasks the user may not see are left out.
+   */
+  listTasksById(access: ServerAccess, taskIds: number[]): Promise<RedmineIssue[]>;
   /** One task with its history, attachments, subtasks and relations. Rejects with a 404 for one that cannot be seen. */
   getTask(access: ServerAccess, taskId: number): Promise<TaskDetails>;
   /** The time logged on a task, by anyone the user may see, the latest day first. */
@@ -165,10 +170,15 @@ export interface GemiBackend {
   listTimeActivities(access: ServerAccess): Promise<TimeActivity[]>;
   /** Changes a log entry. Rejects with a sentence the user can read, such as when Redmine does not allow the change. */
   updateLogEntry(access: ServerAccess, entryId: number, changes: LogEntryChanges): Promise<void>;
+  /** Removes a log entry for good. Rejects with a sentence the user can read, such as when Redmine does not allow it. */
+  deleteLogEntry(access: ServerAccess, entryId: number): Promise<void>;
   /** The statuses and priorities a task can take on this server. */
   listTaskOptions(access: ServerAccess): Promise<TaskOptions>;
-  /** Changes a task. Rejects with a sentence the user can read, such as when Redmine does not allow the change. */
-  updateTask(access: ServerAccess, taskId: number, changes: TaskChanges): Promise<void>;
+  /**
+   * Changes the given fields of a task and leaves the others as they are. Rejects with a sentence the user can read, such
+   * as when Redmine does not allow the change.
+   */
+  updateTask(access: ServerAccess, taskId: number, changes: Partial<TaskChanges>): Promise<void>;
   /** Logs time on a task. Rejects when the server refuses it, such as for a user without the right to log time. */
   createLogEntry(access: ServerAccess, entry: NewLogEntry): Promise<void>;
   getDevPreviewStatus(): Promise<DevPreviewStatus>;

@@ -8,7 +8,7 @@ import type { ViewId } from '../mainview/lib/views';
 import type { Point, Rect, TabEdges } from './windows';
 
 /**
- * The servers, the server in use and the project each server's views show. Every window of the app shows the same
+ * The servers, the server in use, the project each server's views show, and the theme. Every window of the app shows the same
  * ones, so the window layer passes them between windows. It keeps them in memory only, and only while a view
  * has a window of its own.
  */
@@ -16,6 +16,8 @@ export interface SessionSnapshot {
   servers: ServerConnection[];
   activeServerId: string | null;
   projectSelection: ProjectSelection;
+  /** The id of the theme the user chose, or null while they have not chosen one. */
+  theme: string | null;
 }
 
 /** Where the main window's tab strip is, so that a view window dragged over it can rejoin it. */

@@ -303,6 +303,10 @@ export function createBackend(platform: BackendPlatform, options: BackendOptions
       })
     ),
 
+    listTasksById: traced('listTasksById', (access, taskIds) =>
+      authorized(access, (transport) => clientFor(access, transport).getIssuesById(taskIds))
+    ),
+
     getTask: traced('getTask', (access, taskId) =>
       authorized(access, async (transport) => {
         const client = clientFor(access, transport);
@@ -328,6 +332,10 @@ export function createBackend(platform: BackendPlatform, options: BackendOptions
           comments: changes.comments,
         })
       ).catch(refusedBy('this log entry'))
+    ),
+
+    deleteLogEntry: traced('deleteLogEntry', (access, entryId) =>
+      authorized(access, (transport) => clientFor(access, transport).deleteTimeEntry(entryId)).catch(refusedBy('this log entry'))
     ),
 
     listTaskOptions: traced('listTaskOptions', (access) =>

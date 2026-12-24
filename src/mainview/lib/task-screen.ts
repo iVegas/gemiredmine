@@ -164,7 +164,19 @@ export function createTaskScreen() {
     const saveError = writable('');
     const saved = writable('');
 
-    /** Opens the form with the task's current values. The statuses and priorities are fetched the first time. */
+    /** Fetches the statuses and priorities a task can take, the first time. */
+    async function loadOptions() {
+      const access = accessTo(server);
+      if (get(options) || !access) return;
+      optionsError.set('');
+      try {
+        options.set(await redmineApi.listTaskOptions(access));
+      } catch (err) {
+        optionsError.set(describeError(err));
+      }
+    }
+
+    /** Opens the form with the task's current values. */
     async function start() {
       const current = get(details)?.issue;
       const access = accessTo(server);
@@ -183,12 +195,27 @@ export function createTaskScreen() {
       open.set(true);
       saved.set('');
       saveError.set('');
-      if (get(options)) return;
-      optionsError.set('');
+      await loadOptions();
+    }
+
+    /** Gives the task another status or priority at once, without the form. Its other fields stay as they are. */
+    async function change(field: 'status' | 'priority', id: number) {
+      const access = accessTo(server);
+      if (!access || get(saving) || get(details)?.issue[field].id === id) return;
+      saving.set(true);
+      saveError.set('');
+      saved.set('');
       try {
-        options.set(await redmineApi.listTaskOptions(access));
+        await redmineApi.updateTask(access, taskId, field === 'status' ? { statusId: id } : { priorityId: id });
+        await reload();
+        // Redmine accepts a change that the user's role does not allow, and leaves the field as it was.
+        const now = get(details)?.issue[field];
+        if (now?.id === id) saved.set(`The ${field} is now ${now.name}.`);
+        else if (now) saveError.set(`Redmine kept the ${field} ${now.name}. Your role may not allow this change.`);
       } catch (err) {
-        optionsError.set(describeError(err));
+        saveError.set(`The change was not saved: ${describeError(err)}`);
+      } finally {
+        saving.set(false);
       }
     }
 
@@ -240,7 +267,7 @@ export function createTaskScreen() {
       }
     }
 
-    return { open, options, optionsError, draft, saving, saveError, saved, start, close: () => open.set(false), submit };
+    return { open, options, optionsError, draft, saving, saveError, saved, loadOptions, start, change, close: () => open.set(false), submit };
   }
 
   return {
