@@ -879,6 +879,11 @@ Wayland, with no X server. How to run them is under "Recipes", "End-to-end tests
 - **Behind a proxy that inspects TLS** (this sandbox), build the images with
   `--network host --secret id=extra_ca,src=<ca.pem> --build-arg HTTPS_PROXY=...`. Run them with
   `E2E_DOCKER_ARGS="--network host -e HTTPS_PROXY -e https_proxy -e npm_config_https_proxy -e NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt"`.
+- **`tauri-driver` listens before the native driver does** (2026-12-24). It starts WebKitWebDriver or msedgedriver on
+  `--native-port` and does not wait for it, so in a cold container the first `POST /session` failed with
+  `UND_ERR_SOCKET`. `wdio.conf.ts` now sets both ports, waits until both are free again after the previous spec, and
+  waits for both drivers before the session. WebdriverIO only logs an error thrown in `beforeSession` and goes on, so
+  after a timed-out wait look for the message above the failed session.
 - Adding WebdriverIO changed `package-lock.json`, so the Android dependency image gets a new tag and is rebuilt on
   `main`.
 

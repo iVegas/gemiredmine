@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { connect } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { MOCK_PORT } from './env.ts';
 
 /** Waits until something listens on a local port. */
@@ -19,6 +19,23 @@ export function waitForPort(port: number, timeoutMs: number): Promise<void> {
       });
     };
     attempt();
+  });
+}
+
+/** Waits until a local port can be listened on, as it can once the process that held it has ended. */
+export async function waitForFreePort(port: number, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await canListen(port))) {
+    if (Date.now() > deadline) throw new Error(`Port ${port} is still in use after ${timeoutMs} ms.`);
+    await new Promise(done => setTimeout(done, 200));
+  }
+}
+
+function canListen(port: number): Promise<boolean> {
+  return new Promise((done, fail) => {
+    const server = createServer();
+    server.once('error', (error: NodeJS.ErrnoException) => (error.code === 'EADDRINUSE' ? done(false) : fail(error)));
+    server.listen(port, '127.0.0.1', () => server.close(() => done(true)));
   });
 }
 

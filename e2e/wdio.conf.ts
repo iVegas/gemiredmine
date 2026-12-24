@@ -10,13 +10,15 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { browser } from '@wdio/globals';
 import { writeElectrobunFolder } from './support/electrobun-folder.ts';
-import { startMock, stop, waitForPort } from './support/processes.ts';
+import { startMock, stop, waitForFreePort, waitForPort } from './support/processes.ts';
 import { appDataDirFor, appEnvironmentFor, dataHomeFor } from './support/env.ts';
 
 const app = process.env.E2E_APP;
 if (!app) throw new Error('Set E2E_APP to the executable to test.');
 const out = resolve(process.env.E2E_OUT ?? '.e2e/out/local');
 const DRIVER_PORT = 4444;
+// Where tauri-driver starts the native driver, and forwards every request to.
+const NATIVE_DRIVER_PORT = 4445;
 
 let mock: ChildProcess | undefined;
 let driver: ChildProcess | undefined;
@@ -71,12 +73,17 @@ export const config: WebdriverIO.Config = {
     rmSync(appDataDirFor(spec), { recursive: true, force: true });
     // Gate G6: the app starts on the folder an Electrobun build left behind.
     if (spec === 'data-continuity.spec.ts') writeElectrobunFolder(appDataDirFor(spec));
-    const args = process.env.E2E_NATIVE_DRIVER ? ['--native-driver', process.env.E2E_NATIVE_DRIVER] : [];
+    // The previous spec's drivers may still be ending: tauri-driver does not wait for the native driver it stops. With a
+    // port still taken, the waits below would find the old drivers.
+    await Promise.all([waitForFreePort(DRIVER_PORT, 15_000), waitForFreePort(NATIVE_DRIVER_PORT, 15_000)]);
+    const args = ['--port', String(DRIVER_PORT), '--native-port', String(NATIVE_DRIVER_PORT)];
+    if (process.env.E2E_NATIVE_DRIVER) args.push('--native-driver', process.env.E2E_NATIVE_DRIVER);
     driver = spawn(process.env.TAURI_DRIVER ?? 'tauri-driver', args, {
       env: { ...appEnvironmentFor(spec), TAURI_WEBVIEW_AUTOMATION: 'true' },
       stdio: ['ignore', 'inherit', 'inherit'],
     });
-    await waitForPort(DRIVER_PORT, 15_000);
+    // tauri-driver listens without waiting for the native driver, which can be slower to start.
+    await Promise.all([waitForPort(DRIVER_PORT, 15_000), waitForPort(NATIVE_DRIVER_PORT, 15_000)]);
   },
   afterSession: () => stop(driver),
 
