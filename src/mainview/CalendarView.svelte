@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { ServerConnection } from './lib/store';
-  import type { RedmineIssue, RedmineReference, RedmineTimeEntry } from '../core/redmine/types';
-  import { redmineApi } from './lib/api';
+  import type { RedmineReference } from '../core/redmine/types';
   import { redmineChanges } from './lib/data-changes';
   import {
     WEEKDAY_LABELS,
@@ -9,9 +8,9 @@
     formatHours,
     groupLogsByDay,
     groupTasksByDay,
-    monthBounds,
     sumHours,
   } from './lib/calendar';
+  import { createMonthData } from './lib/screen-data';
   import { openLogEntry, openTask } from './lib/views';
 
   export let server: ServerConnection;
@@ -26,42 +25,13 @@
   let month = today.getMonth();
   let view: View = 'logs';
 
-  let entries: RedmineTimeEntry[] = [];
-  let tasks: RedmineIssue[] = [];
-  let loading = false;
-  let error = '';
-  // Each load gets a number so responses for a month the user already left are ignored.
-  let latestRequest = 0;
+  const { data, loading, error, load } = createMonthData();
+  $: ({ entries, tasks } = $data);
+
+  const reload = () => load(server, year, month, project?.id);
 
   // Reloads after a write in this window, see CalendarPreview.svelte, and when the project changes.
-  $: void $redmineChanges, loadMonth(server.url, server.apiToken, year, month, project?.id);
-
-  async function loadMonth(baseUrl: string, apiKey: string | undefined, year: number, month: number, projectId?: number) {
-    if (!apiKey) return;
-
-    const request = ++latestRequest;
-    const { from, to } = monthBounds(year, month);
-    const access = { baseUrl, apiKey };
-
-    loading = true;
-    error = '';
-    try {
-      const [logs, dueTasks] = await Promise.all([
-        redmineApi.listTimeEntries(access, { from, to, projectId }),
-        redmineApi.listOpenTasks(access, { dueFrom: from, dueTo: to, projectId }),
-      ]);
-      if (request !== latestRequest) return;
-      entries = logs;
-      tasks = dueTasks;
-    } catch (err) {
-      if (request !== latestRequest) return;
-      entries = [];
-      tasks = [];
-      error = err instanceof Error ? err.message : String(err);
-    } finally {
-      if (request === latestRequest) loading = false;
-    }
-  }
+  $: void $redmineChanges, load(server, year, month, project?.id);
 
   function shiftMonth(delta: number) {
     const next = new Date(year, month + delta, 1);
@@ -112,7 +82,7 @@
   </div>
 
   <p class="text-sm text-gray-600" aria-live="polite">
-    {#if loading}
+    {#if $loading}
       Loading…
     {:else if view === 'logs'}
       {formatHours(totalHours)} logged across {entries.length} {entries.length === 1 ? 'entry' : 'entries'} this month{scope}.
@@ -121,16 +91,16 @@
     {/if}
   </p>
 
-  {#if error}
+  {#if $error}
     <div role="alert" class="flex flex-wrap items-center justify-between gap-3 p-3 rounded border border-red-200 bg-red-50 text-sm text-red-800">
-      <span>Could not load data from {server.name}: {error}</span>
-      <button type="button" class="py-1 px-3 border border-red-300 rounded bg-white hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-blue-500" on:click={() => loadMonth(server.url, server.apiToken, year, month, project?.id)}>
+      <span>Could not load data from {server.name}: {$error}</span>
+      <button type="button" class="py-1 px-3 border border-red-300 rounded bg-white hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-blue-500" on:click={reload}>
         Try again
       </button>
     </div>
   {/if}
 
-  <div class="overflow-x-auto bg-white rounded-lg shadow border border-gray-200" aria-busy={loading}>
+  <div class="overflow-x-auto bg-white rounded-lg shadow border border-gray-200" aria-busy={$loading}>
     <table class="w-full min-w-[42rem] table-fixed border-collapse text-sm">
       <caption class="sr-only">
         {view === 'logs' ? 'Time logged' : 'Open tasks by due date'} for {monthLabel}

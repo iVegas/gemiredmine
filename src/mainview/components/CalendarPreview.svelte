@@ -1,9 +1,9 @@
 <script lang="ts">
   import DashboardCard from './DashboardCard.svelte';
   import type { ServerConnection } from '../lib/store';
-  import type { RedmineIssue, RedmineReference, RedmineTimeEntry } from '../../core/redmine/types';
-  import { redmineApi } from '../lib/api';
+  import type { RedmineReference } from '../../core/redmine/types';
   import { redmineChanges } from '../lib/data-changes';
+  import { createMonthData } from '../lib/screen-data';
   import { openView } from '../lib/views';
   import {
     WEEKDAY_LABELS,
@@ -11,7 +11,6 @@
     formatHours,
     groupLogsByDay,
     groupTasksByDay,
-    monthBounds,
     sumHours,
   } from '../lib/calendar';
 
@@ -25,42 +24,11 @@
   const monthLabel = today.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const weeks = buildMonthGrid(year, month, today);
 
-  let entries: RedmineTimeEntry[] = [];
-  let tasks: RedmineIssue[] = [];
-  let loading = false;
-  let error = '';
-  // Responses for a server the user already switched away from are ignored.
-  let latestRequest = 0;
+  const { data, loading, error, load } = createMonthData();
+  $: ({ entries, tasks } = $data);
 
   // The write count is read so that an entry or task changed in this window shows here at once, including an approval.
-  $: void $redmineChanges, load(server.url, server.apiToken, project?.id);
-
-  async function load(baseUrl: string, apiKey: string | undefined, projectId?: number) {
-    if (!apiKey) return;
-
-    const request = ++latestRequest;
-    const { from, to } = monthBounds(year, month);
-    const access = { baseUrl, apiKey };
-
-    loading = true;
-    error = '';
-    try {
-      const [logs, dueTasks] = await Promise.all([
-        redmineApi.listTimeEntries(access, { from, to, projectId }),
-        redmineApi.listOpenTasks(access, { dueFrom: from, dueTo: to, projectId }),
-      ]);
-      if (request !== latestRequest) return;
-      entries = logs;
-      tasks = dueTasks;
-    } catch (err) {
-      if (request !== latestRequest) return;
-      entries = [];
-      tasks = [];
-      error = err instanceof Error ? err.message : String(err);
-    } finally {
-      if (request === latestRequest) loading = false;
-    }
-  }
+  $: void $redmineChanges, load(server, year, month, project?.id);
 
   /** Darker cells for days with more time logged. */
   function shade(hours: number | undefined): string {
@@ -74,10 +42,10 @@
   $: logsByDay = groupLogsByDay(entries);
   $: tasksByDay = groupTasksByDay(tasks);
   $: scope = project ? ` in ${project.name}` : '';
-  $: summary = loading
+  $: summary = $loading
     ? `Loading ${monthLabel}…`
-    : error
-      ? `Could not load the calendar: ${error}`
+    : $error
+      ? `Could not load the calendar: ${$error}`
       : `${formatHours(sumHours(entries))} logged and ${tasks.length} open ${tasks.length === 1 ? 'task' : 'tasks'} due in ${monthLabel}${scope}.`;
 </script>
 
