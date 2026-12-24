@@ -1,5 +1,14 @@
 import type { HistoryNames } from '../../shared/backend';
-import type { RedmineCustomFieldValue, RedmineJournal, RedmineJournalDetail, RedmineRelation } from '../../core/redmine/types';
+import type {
+  RedmineCustomFieldValue,
+  RedmineIssueDetails,
+  RedmineJournal,
+  RedmineJournalDetail,
+  RedmineRelation,
+  RedmineTimeEntry,
+} from '../../core/redmine/types';
+import { formatHours } from './calendar';
+import { formatDueDate, isOverdue } from './todo';
 import { isHttpUrl } from './url';
 
 // What the views of a task and of a log entry show, worked out from what Redmine sends. The views only lay it out.
@@ -169,4 +178,49 @@ export function historyEntries(
       changes: journal.details.map((detail) => describeChange(detail, names, customFields)),
     }))
     .filter((entry) => entry.notes !== '' || entry.changes.length > 0);
+}
+
+/** A label and its value, as a task or a log entry lists them. */
+export type Fact = [label: string, value: string];
+
+const withValue = (facts: Array<[string, string | undefined]>) =>
+  facts.filter((fact): fact is Fact => fact[1] !== undefined && fact[1] !== '');
+
+/** Whether an open task is past its due date. */
+export const isTaskOverdue = (issue: RedmineIssueDetails) => !issue.closed_on && isOverdue(issue);
+
+/** The facts of a task in a list of labels and values. Fields the task has no value for are left out. */
+export function taskFacts(issue: RedmineIssueDetails): Fact[] {
+  return withValue([
+    ['Project', issue.project.name],
+    ['Tracker', issue.tracker.name],
+    ['Status', issue.status.name],
+    ['Priority', issue.priority.name],
+    ['Author', issue.author?.name],
+    ['Assignee', issue.assigned_to?.name],
+    ['Category', issue.category?.name],
+    ['Target version', issue.fixed_version?.name],
+    ['Start date', issue.start_date ? formatDueDate(issue.start_date) : undefined],
+    ['Due date', issue.due_date ? `${formatDueDate(issue.due_date)}${isTaskOverdue(issue) ? ' (overdue)' : ''}` : undefined],
+    ['Estimated time', issue.estimated_hours ? formatHours(issue.estimated_hours) : undefined],
+    ['Spent time', issue.spent_hours ? formatHours(issue.spent_hours) : undefined],
+    ['Created', issue.created_on ? formatTimestamp(issue.created_on) : undefined],
+    ['Updated', issue.updated_on ? formatTimestamp(issue.updated_on) : undefined],
+    ['Closed', issue.closed_on ? formatTimestamp(issue.closed_on) : undefined],
+    ...(issue.custom_fields ?? []).map((field): [string, string | undefined] => [field.name, customFieldText(field) || undefined]),
+  ]);
+}
+
+/** The facts of a log entry, in the same form. */
+export function logEntryFacts(entry: RedmineTimeEntry): Fact[] {
+  return withValue([
+    ['Date', formatDueDate(entry.spent_on)],
+    ['Time', formatHours(entry.hours)],
+    ['User', entry.user.name],
+    ['Activity', entry.activity.name],
+    ['Project', entry.project.name],
+    ['Logged', entry.created_on ? formatTimestamp(entry.created_on) : undefined],
+    ['Changed', entry.updated_on && entry.updated_on !== entry.created_on ? formatTimestamp(entry.updated_on) : undefined],
+    ...(entry.custom_fields ?? []).map((field): [string, string | undefined] => [field.name, customFieldText(field) || undefined]),
+  ]);
 }

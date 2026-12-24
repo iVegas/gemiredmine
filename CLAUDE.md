@@ -28,6 +28,7 @@ the remaining work. When you finish a step, update `progress.md` in the same pul
 - The version lives only in `version` in `package.json`. Do not create release tags by hand (`RELEASE_POLICY.md`).
 - The backend files named in `src/core/__tests__/webview-safe.spec.ts` must not use `node:` imports, `Buffer`,
   `process` or `Bun`, because the backend runs inside a webview. Platform code goes next to `src/mainview/lib/tauri-platform.ts`.
+- A theme is a layout (`docs/themes.md`). What screens load and what forms do is shared, so it stays out of the components.
 - Two golden snapshots pin what users keep across updates: release identities
   (`scripts/release/__tests__/release-identity.golden.test.ts`) and the developer preview's data folder
   (`src/core/diagnostics/__tests__/data-dir.golden.spec.ts`). Change a snapshot only when the change is intended.

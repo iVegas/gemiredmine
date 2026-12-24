@@ -1,52 +1,29 @@
 <script lang="ts">
   import type { ServerConnection } from './lib/store';
-  import type { RedmineIssue, RedmineReference } from '../core/redmine/types';
-  import { redmineApi } from './lib/api';
+  import type { RedmineReference } from '../core/redmine/types';
   import { redmineChanges } from './lib/data-changes';
   import { filterTasksByProject, formatDueDate, groupTasksByPriority, isOverdue, listProjects } from './lib/todo';
+  import { createMyTasks } from './lib/screen-data';
   import { openTask } from './lib/views';
 
   export let server: ServerConnection;
   /** The project the list shows, or null for every project the user takes part in. */
   export let project: RedmineReference | null = null;
 
-  let tasks: RedmineIssue[] = [];
-  let loading = false;
-  let error = '';
-  // Responses for a server the user already switched away from are ignored.
-  let latestRequest = 0;
+  const { data: tasks, loading, error, load } = createMyTasks();
+
+  const reload = () => load(server, project?.id);
 
   // Reloads after a write in this window, such as an approved task change (see CalendarPreview.svelte), and when the
   // project changes.
-  $: void $redmineChanges, load(server.url, server.apiToken, project?.id);
-
-  async function load(baseUrl: string, apiKey: string | undefined, projectId?: number) {
-    if (!apiKey) return;
-
-    const request = ++latestRequest;
-    loading = true;
-    error = '';
-    try {
-      const assigned = await redmineApi.listAssignedTasks({ baseUrl, apiKey }, { projectId });
-      if (request !== latestRequest) return;
-      tasks = assigned;
-    } catch (err) {
-      if (request !== latestRequest) return;
-      tasks = [];
-      error = err instanceof Error ? err.message : String(err);
-    } finally {
-      if (request === latestRequest) loading = false;
-    }
-  }
-
-  const reload = () => load(server.url, server.apiToken, project?.id);
+  $: void $redmineChanges, load(server, project?.id);
 
   // The project the list is narrowed to, among the tasks loaded; null keeps all of them. The `project` prop (the one
   // chosen in the header) decides what is loaded, and it includes that project's subprojects, so this can narrow to one.
   let narrowedId: number | null = null;
   let narrowedServerId = server.id;
 
-  $: projects = listProjects(tasks);
+  $: projects = listProjects($tasks);
 
   // A project id means nothing on another server, so a new server starts with all the tasks.
   $: if (server.id !== narrowedServerId) {
@@ -55,22 +32,22 @@
   }
 
   // A reload may leave the chosen project without tasks; fall back rather than show an empty list.
-  $: if (!loading && narrowedId !== null && !projects.some(entry => entry.id === narrowedId)) narrowedId = null;
+  $: if (!$loading && narrowedId !== null && !projects.some(entry => entry.id === narrowedId)) narrowedId = null;
 
   $: narrowed = projects.find(entry => entry.id === narrowedId);
-  $: visible = filterTasksByProject(tasks, narrowedId);
+  $: visible = filterTasksByProject($tasks, narrowedId);
   $: groups = groupTasksByPriority(visible);
   $: where = narrowed ? `in ${narrowed.name}` : project ? `in ${project.name}` : 'across all projects';
 </script>
 
-<section aria-labelledby="todo-heading" aria-busy={loading} class="flex flex-col gap-4 min-w-0">
+<section aria-labelledby="todo-heading" aria-busy={$loading} class="flex flex-col gap-4 min-w-0">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
       <h2 id="todo-heading" class="text-2xl font-bold text-gray-900">To-do</h2>
       <p class="text-sm text-gray-600" aria-live="polite">
-        {#if loading}
+        {#if $loading}
           Loading…
-        {:else if !error}
+        {:else if !$error}
           {visible.length} open {visible.length === 1 ? 'task' : 'tasks'} assigned to you {where}, by priority.
         {/if}
       </p>
@@ -90,7 +67,7 @@
       {/if}
       <button
         type="button"
-        disabled={loading}
+        disabled={$loading}
         class="py-1.5 px-3 border border-gray-300 rounded-md text-sm bg-white hover:bg-gray-50 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-blue-500"
         on:click={reload}
       >
@@ -99,14 +76,14 @@
     </div>
   </div>
 
-  {#if error}
+  {#if $error}
     <div role="alert" class="flex flex-wrap items-center justify-between gap-3 p-3 rounded border border-red-200 bg-red-50 text-sm text-red-800">
-      <span>Could not load tasks from {server.name}: {error}</span>
+      <span>Could not load tasks from {server.name}: {$error}</span>
       <button type="button" class="py-1 px-3 border border-red-300 rounded bg-white hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-blue-500" on:click={reload}>
         Try again
       </button>
     </div>
-  {:else if !loading && tasks.length === 0}
+  {:else if !$loading && $tasks.length === 0}
     <p class="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-gray-500">
       No open tasks are assigned to you.
     </p>
