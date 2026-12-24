@@ -81,6 +81,9 @@ export const config: WebdriverIO.Config = {
       env: { ...appEnvironmentFor(spec), TAURI_WEBVIEW_AUTOMATION: 'true' },
       stdio: ['ignore', 'inherit', 'inherit'],
     });
+    // WebdriverIO skips afterSession when the session could not be created. The driver must not outlive this spec's
+    // worker then either, or the next spec would find its port taken.
+    process.once('exit', () => stop(driver));
     // tauri-driver listens without waiting for the native driver, which can be slower to start.
     await Promise.all([waitForPort(DRIVER_PORT, 15_000), waitForPort(NATIVE_DRIVER_PORT, 15_000)]);
   },
