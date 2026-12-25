@@ -9,7 +9,7 @@ vi.mock('../credentials', () => ({ startCredentials: vi.fn() }));
 import { redmineApi } from '../api';
 import { hasDesktopBackend } from '../bridge';
 import { startCredentials } from '../credentials';
-import { serversRestored, startPersistence, storageProblem, toSavedServers } from '../persistence';
+import { serversLoadFailed, serversRestored, startPersistence, storageProblem, toSavedServers } from '../persistence';
 import { activeServerId, addServer, removeServer, servers, updateServer, type ServerConnection } from '../store';
 
 const api = vi.mocked(redmineApi);
@@ -170,6 +170,10 @@ describe('restoring the saved servers', () => {
     expect(get(storageProblem)).toContain('could not be loaded');
     expect(get(storageProblem)).toContain('newer version');
     expect(api.saveServers).not.toHaveBeenCalled();
+
+    // It is still so when the user puts the message away.
+    storageProblem.set(null);
+    expect(get(serversLoadFailed)).toBe(true);
   });
 });
 

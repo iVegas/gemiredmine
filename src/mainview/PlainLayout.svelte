@@ -14,6 +14,7 @@
   import RecordPanel from './RecordPanel.svelte';
   import ApprovalNotice from './ApprovalNotice.svelte';
   import StorageNotice from './StorageNotice.svelte';
+  import ThemeNotice from './ThemeNotice.svelte';
   import { credentialProblem } from './lib/credentials';
   import { storageProblem } from './lib/persistence';
   import { activeServer, activeProject } from './lib/store';
@@ -66,6 +67,7 @@
   <!-- A change an agent proposed waits for the user on every tab, so approving it does not need a trip to Settings. -->
   {#if !windowView}
     <ApprovalNotice />
+    <ThemeNotice />
   {/if}
 
   <!-- The assistant floats over the view the user is in, except where it would be in the way of its own setup. -->
