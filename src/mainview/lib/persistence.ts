@@ -16,6 +16,12 @@ import { activeServerId, remembersSignIn, servers, type ServerConnection } from 
 /** Main window: false while the servers saved by an earlier run are loaded, so that no one sees an empty app first. */
 export const serversRestored = writable(true);
 
+/**
+ * Main window: whether the servers of an earlier run could not be loaded. No servers then does not mean a new user. It
+ * stays so for the whole run, also when the user puts the message about it away.
+ */
+export const serversLoadFailed = writable(false);
+
 /** Why the servers are not kept, in words for the user, or null when all is well. */
 export const storageProblem = writable<string | null>(null);
 
@@ -101,6 +107,7 @@ export function startPersistence(): () => void {
   let stopSaving = () => {};
   let stopCredentials = () => {};
   serversRestored.set(false);
+  serversLoadFailed.set(false);
   redmineApi
     .loadSavedServers()
     .then((saved) => {
@@ -112,6 +119,7 @@ export function startPersistence(): () => void {
       stopCredentials = startCredentials();
     })
     .catch((error: unknown) => {
+      serversLoadFailed.set(true);
       storageProblem.set(
         `The servers saved by an earlier run could not be loaded, so nothing is saved in this run. ${describe(error)}`
       );

@@ -6,7 +6,8 @@ import { get } from 'svelte/store';
 import { openTask, openView, resetViews } from '../lib/views';
 import { redmineApi } from '../lib/api';
 import { credentialProblem, credentialsRestoring } from '../lib/credentials';
-import { serversRestored, storageProblem } from '../lib/persistence';
+import { serversLoadFailed, serversRestored, storageProblem } from '../lib/persistence';
+import { themeId } from '../lib/theme';
 
 vi.mock('../lib/api', () => ({
   redmineApi: {
@@ -41,9 +42,12 @@ describe('App', () => {
     servers.set([]);
     activeServerId.set(null);
     serversRestored.set(true);
+    serversLoadFailed.set(false);
     storageProblem.set(null);
     credentialProblem.set(null);
     credentialsRestoring.set(false);
+    localStorage.clear();
+    themeId.set('plain');
     resetViews();
   });
 
@@ -58,6 +62,72 @@ describe('App', () => {
     expect(view.getByRole('heading', { name: 'Add your first server' })).toBeInTheDocument();
     expect(view.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
     expect(view.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  describe('for a user who has not chosen a layout', () => {
+    const saved = () => localStorage.getItem('gemiredmine.theme');
+    const note = 'You can now choose another layout: Workbench.';
+
+    beforeEach(() => themeId.set(null));
+
+    it('asks for it at the first start, with Plain chosen, and then for the server', async () => {
+      const view = render(App);
+      expect(view.getByRole('heading', { name: 'Choose a layout' })).toBeInTheDocument();
+      expect(view.getByRole('radio', { name: /Plain/ })).toBeChecked();
+      expect(view.queryByRole('heading', { name: 'Welcome to Gemiredmine' })).not.toBeInTheDocument();
+
+      await fireEvent.click(view.getByRole('button', { name: 'Continue' }));
+      await vi.waitFor(() => expect(view.getByRole('heading', { name: 'Welcome to Gemiredmine' })).toHaveFocus());
+      expect(saved()).toBe('plain');
+    });
+
+    it('keeps the choice only when the user goes on with it', async () => {
+      const view = render(App);
+      await fireEvent.click(view.getByRole('radio', { name: /Workbench/ }));
+      expect(get(themeId)).toBeNull();
+      await fireEvent.click(view.getByRole('button', { name: 'Continue' }));
+      expect(get(themeId)).toBe('workbench');
+      expect(saved()).toBe('workbench');
+    });
+
+    it('does not ask a user whose servers could not be loaded, also after they put the message away', async () => {
+      serversLoadFailed.set(true);
+      storageProblem.set('The servers saved by an earlier run could not be loaded.');
+      const view = render(App);
+      expect(view.getByRole('heading', { name: 'Welcome to Gemiredmine' })).toBeInTheDocument();
+      await fireEvent.click(view.getByRole('button', { name: 'Dismiss' }));
+      expect(view.getByRole('heading', { name: 'Welcome to Gemiredmine' })).toBeInTheDocument();
+    });
+
+    it('leaves a user who has the app already on Plain, and tells them once that they can choose', async () => {
+      servers.set([signedIn]);
+      activeServerId.set('1');
+      const first = render(App);
+      expect(await first.findByRole('tab', { name: 'Dashboard' })).toBeInTheDocument();
+      expect(first.getByText(note)).toBeInTheDocument();
+      await fireEvent.click(first.getByRole('button', { name: 'Keep Plain' }));
+      expect(first.queryByText(note)).not.toBeInTheDocument();
+      expect(saved()).toBe('plain');
+    });
+
+    it('opens the layouts in Settings from that note', async () => {
+      servers.set([signedIn]);
+      activeServerId.set('1');
+      const view = render(App);
+      await fireEvent.click(await view.findByRole('button', { name: 'See the layouts' }));
+      await vi.waitFor(() => expect(view.getByRole('heading', { name: 'Layout' })).toHaveFocus());
+      expect(view.getByRole('radio', { name: /Plain/ })).toBeChecked();
+      expect(view.queryByText(note)).not.toBeInTheDocument();
+    });
+
+    it('does not show the note in a window with a view of its own', async () => {
+      window.location.hash = '#view=calendar';
+      servers.set([signedIn]);
+      activeServerId.set('1');
+      const view = render(App);
+      expect(await view.findByRole('button', { name: 'Move to main window' })).toBeInTheDocument();
+      expect(view.queryByText(note)).not.toBeInTheDocument();
+    });
   });
 
   it('waits for the saved servers instead of welcoming a user who has some', async () => {

@@ -15,8 +15,16 @@ export async function openPrimaryView(name: string) {
   ).click();
 }
 
-/** The welcome screen, which a first start shows. */
+/** The question that a first start begins with, in the channels that have more than one layout. */
+export const layoutQuestion = () => $('h1=Choose a layout');
+
+/**
+ * The welcome screen, which a first start shows. Answers the question about the layout with Plain when it comes first:
+ * the upgrade test also signs in to a published build, which may not ask it.
+ */
 export async function expectWelcome() {
+  await expect($('//h1[.="Choose a layout" or .="Welcome to Gemiredmine"]')).toBeDisplayed();
+  if (await layoutQuestion().isExisting()) await $('button=Continue').click();
   await expect($('h1=Welcome to Gemiredmine')).toBeDisplayed();
 }
 

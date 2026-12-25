@@ -1,6 +1,8 @@
 import type { Component } from 'svelte';
 import PlainLayout from './PlainLayout.svelte';
+import PlainPicture from './PlainPicture.svelte';
 import WorkbenchLayout from './workbench/WorkbenchLayout.svelte';
+import WorkbenchPicture from './workbench/WorkbenchPicture.svelte';
 import type { ViewId } from './lib/views';
 import type { BuildInfo } from '../shared/build-info';
 import { buildInfo } from '../shared/build-info.generated';
@@ -15,6 +17,8 @@ export interface Theme {
   name: string;
   /** What it is like, for the user who chooses */
   description: string;
+  /** A small picture of it, for the same user */
+  picture: Component;
   /** Whether it is still being tried. Such a theme is marked, and is not in the stable version. */
   preview?: boolean;
   /** Whether it shows a day against the hours the user means to log, so that Settings asks for them */
@@ -27,6 +31,7 @@ const PLAIN: Theme = {
   id: 'plain',
   name: 'Plain',
   description: 'Views in tabs, with a dashboard, a calendar and a to-do list.',
+  picture: PlainPicture,
   layout: PlainLayout,
 };
 
@@ -36,6 +41,7 @@ const WORKBENCH: Theme = {
   description: 'Your tasks beside the one you work on, and a day to fill with time.',
   preview: true,
   usesWorkDay: true,
+  picture: WorkbenchPicture,
   layout: WorkbenchLayout,
 };
 
