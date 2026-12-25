@@ -1,14 +1,15 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import ThemeChoice from './ThemeChoice.svelte';
   import WelcomeScreen from './WelcomeScreen.svelte';
   import { restoreAgentEndpoint } from './lib/mcp-host';
-  import { serversRestored, startPersistence } from './lib/persistence';
+  import { serversLoadFailed, serversRestored, startPersistence } from './lib/persistence';
   import { servers } from './lib/store';
   import { themeId } from './lib/theme';
   import { activeView, openView } from './lib/views';
   import { dockFits, openAssistant } from './lib/assistant-dock';
   import { sessionReady, startMainWindow, startViewWindow, viewWindowFromLocation } from './lib/windows';
-  import { themeById } from './themes';
+  import { THEMES, themeById } from './themes';
 
   // A tab dragged out of the main window opens in a window of its own, which shows only that view.
   const windowView = viewWindowFromLocation();
@@ -35,7 +36,12 @@
 {#if (windowView && !$sessionReady) || (!windowView && !$serversRestored)}
   <p role="status" class="p-6 text-gray-600">Loading…</p>
 {:else if !windowView && $servers.length === 0}
-  <WelcomeScreen />
+  <!-- Servers that could not be loaded are those of a user who has the app already, so this is not a first start. -->
+  {#if $themeId === null && THEMES.length > 1 && !$serversLoadFailed}
+    <ThemeChoice />
+  {:else}
+    <WelcomeScreen />
+  {/if}
 {:else}
   <svelte:component this={themeById($themeId).layout} {windowView} />
 {/if}

@@ -6,7 +6,7 @@
 
 <div class="min-h-screen w-full overflow-auto bg-gray-50 px-4 py-12 font-sans">
   <header class="mx-auto max-w-xl text-center">
-    <h1 class="text-3xl font-bold text-gray-900">Welcome to Gemiredmine</h1>
+    <h1 tabindex="-1" class="focus:outline-none text-3xl font-bold text-gray-900">Welcome to Gemiredmine</h1>
     <p class="mt-3 text-gray-600">
       Your Redmine work in one place: time you logged, tasks assigned to you and what is due, across all your servers.
     </p>

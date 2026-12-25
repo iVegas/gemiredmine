@@ -10,7 +10,8 @@ not work well.
 | --- | --- | --- |
 | The list of themes, and Plain as the fallback | `src/mainview/themes.ts` | |
 | The user's choice, kept on the computer | `src/mainview/lib/theme.ts` | yes |
-| The choice in Settings | `src/mainview/components/ThemeSettings.svelte` | yes |
+| The choice at the first start and in Settings | `src/mainview/ThemeChoice.svelte`, `src/mainview/components/ThemeSettings.svelte` | yes |
+| The note to users who had the app before there was a choice | `src/mainview/ThemeNotice.svelte` | in Plain, which they have |
 | What the screens load | `src/mainview/lib/screen-data.ts` | yes |
 | A task and a log entry: loading, saving, what a form accepts | `src/mainview/lib/task-screen.ts`, `log-entry-screen.ts` | yes |
 | A day's time, changed with one click | `src/mainview/lib/day-screen.ts` | yes, used by Workbench |
@@ -36,6 +37,15 @@ A theme never calls `redmineApi` itself. When it needs something that is not sha
   have the app stay on Plain and are told once that there are others. Everyone can switch in Settings.
 - The app collects no usage data, so whether a theme stays is decided from what users say.
 
+## How a user comes to a theme
+
+- **A first start** asks for a layout before the first server, with Plain chosen. It is a first start when there are no
+  servers and no saved choice, and the servers did not fail to load.
+- **A user who has servers and no saved choice** had the app before there was one. They stay on Plain and see a note above
+  their work until they look at the layouts or keep Plain. Both save Plain as their choice, so the note does not come back.
+- **With one theme** the app asks and tells nothing, and saves no choice. So the stable channel stays quiet until a second
+  theme loses its `preview`, and then its users get the note without more code.
+
 ## Workbench
 
 The projects and places on the left, and the task list beside the open task. It is a preview: `themesFor` leaves it out
@@ -56,7 +66,7 @@ of the stable channel.
 ## Adding a theme
 
 1. Write its layout and add it to `themesFor` in `src/mainview/themes.ts`, with `preview: true` until it is good enough for
-   stable. The layout gets `windowView`: a view window shows that one view, without navigation.
+   stable, and draw its picture (240 by 150, in its own fixed colours) as `PlainPicture.svelte` does. The layout gets `windowView`: a view window shows that one view, without navigation.
 2. Add an end-to-end spec for it, as `e2e/specs/workbench.spec.ts`.
 
 ## Removing a theme
@@ -66,7 +76,5 @@ again for another theme.
 
 ## Next
 
-- The choice at the first start, with a small picture of each theme, and the one-time note to users who already have the
-  app. Until then a theme is chosen in Settings.
 - A month for Workbench that names tasks by their titles; it uses the shared calendar now, which shows their numbers.
 - The keyboard-first design ("Keys") waits for what users say; its command line may fit every theme.
