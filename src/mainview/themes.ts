@@ -1,6 +1,8 @@
 import type { Component } from 'svelte';
 import PlainLayout from './PlainLayout.svelte';
 import PlainPicture from './PlainPicture.svelte';
+import BoardLayout from './board/BoardLayout.svelte';
+import BoardPicture from './board/BoardPicture.svelte';
 import WorkbenchLayout from './workbench/WorkbenchLayout.svelte';
 import WorkbenchPicture from './workbench/WorkbenchPicture.svelte';
 import type { ViewId } from './lib/views';
@@ -45,9 +47,19 @@ const WORKBENCH: Theme = {
   layout: WorkbenchLayout,
 };
 
+const BOARD: Theme = {
+  id: 'board',
+  name: 'Board',
+  description: 'Your tasks as cards that you move from one status to the next.',
+  preview: true,
+  usesWorkDay: true,
+  picture: BoardPicture,
+  layout: BoardLayout,
+};
+
 /** The themes a version of the app offers: the stable one leaves out those that are still being tried. */
 export const themesFor = (channel: BuildInfo['channel']): readonly Theme[] =>
-  [PLAIN, WORKBENCH].filter((theme) => channel !== 'stable' || !theme.preview);
+  [PLAIN, WORKBENCH, BOARD].filter((theme) => channel !== 'stable' || !theme.preview);
 
 export const THEMES = themesFor(buildInfo.channel);
 

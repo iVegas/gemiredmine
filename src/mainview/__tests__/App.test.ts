@@ -66,7 +66,7 @@ describe('App', () => {
 
   describe('for a user who has not chosen a layout', () => {
     const saved = () => localStorage.getItem('gemiredmine.theme');
-    const note = 'You can now choose another layout: Workbench.';
+    const note = 'You can now choose another layout: Workbench or Board.';
 
     beforeEach(() => themeId.set(null));
 

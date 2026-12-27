@@ -24,7 +24,7 @@
     </p>
   </header>
 
-  <div class="mx-auto mt-8 max-w-2xl">
+  <div class="mx-auto mt-8 max-w-4xl">
     <ThemeOptions {chosen} onChoose={(id) => (chosen = id)} />
     <button
       type="submit"

@@ -36,7 +36,7 @@ describe('themesFor', () => {
   it('leaves the themes that are still being tried out of the stable version', () => {
     expect(themesFor('stable').map(({ id }) => id)).toEqual(['plain']);
     for (const channel of ['canary', 'unstable', 'dev'] as const) {
-      expect(themesFor(channel).map(({ id }) => id)).toEqual(['plain', 'workbench']);
+      expect(themesFor(channel).map(({ id }) => id)).toEqual(['plain', 'workbench', 'board']);
     }
   });
 });
