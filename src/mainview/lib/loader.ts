@@ -16,6 +16,8 @@ export interface Loader<T, A extends unknown[]> {
   /** Why the last load failed, in words for the user, or an empty string. */
   error: Readable<string>;
   load(...args: A): Promise<void>;
+  /** Empties it, and ignores a load that is under way. For data that would be wrong until the next load is done. */
+  reset(): void;
 }
 
 /**
@@ -45,5 +47,12 @@ export function createLoader<T, A extends unknown[]>(fetch: (...args: A) => Prom
     }
   }
 
-  return { data, loading, error, load };
+  function reset() {
+    latestRequest += 1;
+    data.set(empty);
+    error.set('');
+    loading.set(false);
+  }
+
+  return { data, loading, error, load, reset };
 }

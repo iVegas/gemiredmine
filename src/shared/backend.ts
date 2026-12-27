@@ -93,8 +93,14 @@ export interface TaskOption {
   name: string;
 }
 
+/** A status, in the order the server keeps them. */
+export interface TaskStatus extends TaskOption {
+  /** Whether a task with it counts as done, and is no longer among the open ones */
+  closed: boolean;
+}
+
 export interface TaskOptions {
-  statuses: TaskOption[];
+  statuses: TaskStatus[];
   priorities: TaskOption[];
 }
 

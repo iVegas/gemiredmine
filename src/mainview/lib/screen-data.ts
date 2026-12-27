@@ -33,13 +33,17 @@ export function createMonthData() {
 
 /** The open tasks assigned to the user. */
 export function createMyTasks() {
-  const { load, ...state } = createLoader(
+  const { load, reset, ...state } = createLoader(
     (access: ServerAccess, projectId?: number) => redmineApi.listAssignedTasks(access, { projectId }),
     [] as RedmineIssue[]
   );
+  let shown: string | null = null;
   return {
     ...state,
     async load(server: ServerConnection, projectId?: number) {
+      // The same number is another task on another server, so a click must never reach the tasks of the one before.
+      if (shown !== server.id) reset();
+      shown = server.id;
       const access = accessTo(server);
       if (access) await load(access, projectId);
     },

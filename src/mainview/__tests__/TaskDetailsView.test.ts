@@ -480,8 +480,8 @@ describe('TaskDetailsView', () => {
 describe('editing a task', () => {
   const taskOptions = {
     statuses: [
-      { id: 1, name: 'New' },
-      { id: 2, name: 'In progress' },
+      { id: 1, name: 'New', closed: false },
+      { id: 2, name: 'In progress', closed: false },
     ],
     priorities: [
       { id: 4, name: 'Urgent' },

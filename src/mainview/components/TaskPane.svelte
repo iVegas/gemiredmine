@@ -1,9 +1,9 @@
 <script lang="ts">
-  import EditTaskForm from '../components/EditTaskForm.svelte';
-  import TaskFileList from '../components/TaskFileList.svelte';
-  import TaskHistoryList from '../components/TaskHistoryList.svelte';
-  import TaskLogList from '../components/TaskLogList.svelte';
-  import TaskRelatedList from '../components/TaskRelatedList.svelte';
+  import EditTaskForm from './EditTaskForm.svelte';
+  import TaskFileList from './TaskFileList.svelte';
+  import TaskHistoryList from './TaskHistoryList.svelte';
+  import TaskLogList from './TaskLogList.svelte';
+  import TaskRelatedList from './TaskRelatedList.svelte';
   import { formatClock } from '../lib/calendar';
   import { redmineChanges } from '../lib/data-changes';
   import type { ServerConnection } from '../lib/store';

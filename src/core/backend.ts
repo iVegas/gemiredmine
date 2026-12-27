@@ -343,7 +343,7 @@ export function createBackend(platform: BackendPlatform, options: BackendOptions
         const client = clientFor(access, transport);
         const [statuses, priorities] = await Promise.all([client.getIssueStatuses(), client.getIssuePriorities()]);
         return {
-          statuses: statuses.issue_statuses.map(({ id, name }) => ({ id, name })),
+          statuses: statuses.issue_statuses.map(({ id, name, is_closed }) => ({ id, name, closed: Boolean(is_closed) })),
           priorities: priorities.issue_priorities.map(({ id, name }) => ({ id, name })),
         };
       })

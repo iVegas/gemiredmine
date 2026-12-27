@@ -1,45 +1,32 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
-  import AboutView from '../AboutView.svelte';
   import ApprovalNotice from '../ApprovalNotice.svelte';
-  import AssistantView from '../AssistantView.svelte';
-  import CalendarView from '../CalendarView.svelte';
   import ProjectSelector from '../ProjectSelector.svelte';
   import RecordPanel from '../RecordPanel.svelte';
-  import SettingsView from '../SettingsView.svelte';
   import SignInGate from '../SignInGate.svelte';
   import StorageNotice from '../StorageNotice.svelte';
   import UserMenu from '../UserMenu.svelte';
   import AssistantDock from '../components/AssistantDock.svelte';
+  import BottomBar from '../components/BottomBar.svelte';
+  import SharedView from '../components/SharedView.svelte';
+  import TaskPane from '../components/TaskPane.svelte';
+  import WindowHeader from '../components/WindowHeader.svelte';
   import { dockFits } from '../lib/assistant-dock';
   import { sumHours } from '../lib/calendar';
   import { credentialProblem } from '../lib/credentials';
   import { redmineChanges, taskChanges } from '../lib/data-changes';
   import { media } from '../lib/media';
   import { storageProblem } from '../lib/persistence';
+  import { followRecords } from '../lib/record-trail';
   import { createDayLog, createMyTasks } from '../lib/screen-data';
   import { activeProject, activeServer } from '../lib/store';
   import { today } from '../lib/today';
-  import {
-    activeView,
-    closeView,
-    isDetailView,
-    openViews,
-    parseDetailView,
-    viewLabels,
-    viewTitle,
-    openView,
-    type DetailViewId,
-    type ViewId,
-  } from '../lib/views';
-  import { attachToMainWindow } from '../lib/windows';
+  import { activeView, isDetailView, openView, openViews, parseDetailView, type ViewId } from '../lib/views';
   import { buildInfo } from '../../shared/build-info.generated';
-  import BottomBar from './BottomBar.svelte';
   import DayScreen from './DayScreen.svelte';
   import Sidebar from './Sidebar.svelte';
   import TaskList from './TaskList.svelte';
-  import TaskPane from './TaskPane.svelte';
-  import { placeTitle } from './navigation';
+  import { PLACES, placeTitle } from './navigation';
   import './workbench.css';
 
   // The Workbench theme: the places on the left, and the task list beside the open task. It has no tabs. The views are
@@ -67,27 +54,11 @@
   $: if (!windowView && $activeServer) void $redmineChanges, loadToday($activeServer, $today);
   $: signedIn = Boolean($activeServer?.apiToken);
 
-  /** The last place the user was in, which is where they go back to from a task. */
-  let origin: ViewId = 'dashboard';
-  /** The tasks and log entries the user looked at, the latest last. */
-  let looked: DetailViewId[] = [];
+  // A view window keeps every record it shows: the way back to them is its own.
+  const { origin, looked, stop } = followRecords(windowView ? Infinity : KEPT_RECORDS);
+  onDestroy(stop);
   let recordPane: HTMLElement;
-
-  onDestroy(
-    activeView.subscribe((view) => {
-      if (!isDetailView(view)) {
-        origin = view;
-        return;
-      }
-      looked = [...looked.filter((other) => other !== view), view];
-      if (looked.length > KEPT_RECORDS && !windowView) {
-        const [oldest, ...rest] = looked;
-        looked = rest;
-        closeView(oldest);
-      }
-      void focusRecord();
-    })
-  );
+  $: if (isDetailView($activeView)) void focusRecord();
 
   /** Where the task takes the place of the list, the keyboard and a screen reader follow it. */
   async function focusRecord() {
@@ -101,7 +72,7 @@
   $: inWork = $activeView === 'todo' || isDetailView($activeView);
   $: place = inWork ? 'todo' : $activeView;
   // "My work" shows the list, and beside it the task that was open last.
-  $: lastRecord = looked.filter((view) => records.includes(view) && parseDetailView(view)?.serverId === $activeServer?.id).at(-1) ?? null;
+  $: lastRecord = $looked.filter((view) => records.includes(view) && parseDetailView(view)?.serverId === $activeServer?.id).at(-1) ?? null;
   $: shownRecord = isDetailView($activeView) ? $activeView : $activeView === 'todo' && $sideBySide ? lastRecord : null;
   $: showList = $sideBySide || $activeView === 'todo';
   $: visited = (view: ViewId) => $openViews.includes(view);
@@ -111,18 +82,7 @@
   <h1 class="sr-only">{buildInfo.productName}</h1>
 
   {#if windowView}
-    <!-- A view window shows one view, so it has nothing to navigate to. It can be dragged by the empty part of its header. -->
-    <header class="flex items-center justify-between gap-4 border-b border-gray-200 bg-gray-100 px-4 py-2" data-tauri-drag-region="">
-      <p class="min-w-0 truncate font-semibold" data-tauri-drag-region="">{viewTitle($activeView, $viewLabels)}</p>
-      <div class="flex shrink-0 gap-2">
-        {#if $openViews.length > 1}
-          <button type="button" class="min-h-9 rounded-lg border border-gray-400 bg-white px-3 text-sm hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" on:click={() => closeView($activeView)}>Back</button>
-        {/if}
-        <button type="button" title="Puts this view back in the main window" class="min-h-9 rounded-lg border border-gray-400 bg-white px-3 text-sm hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" on:click={attachToMainWindow}>
-          Move to main window
-        </button>
-      </div>
-    </header>
+    <WindowHeader />
   {:else if !$hasSidebar}
     <header class="flex items-center justify-between gap-3 border-b border-gray-200 bg-gray-100 px-3 py-1.5">
       <ProjectSelector />
@@ -189,8 +149,8 @@
             class="min-w-0 flex-1 overflow-y-auto px-4 py-5 focus:outline-none md:px-7"
           >
             {#if !$sideBySide && !windowView}
-              <button type="button" class="-ml-2 mb-1 min-h-10 rounded-lg px-2 font-semibold text-blue-700 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" on:click={() => openView(origin)}>
-                ‹ {placeTitle(origin)}
+              <button type="button" class="-ml-2 mb-1 min-h-10 rounded-lg px-2 font-semibold text-blue-700 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" on:click={() => openView($origin)}>
+                ‹ {placeTitle($origin)}
               </button>
             {/if}
             <!-- Open tasks stay in the page, so what was typed in one is there when the user comes back to it. -->
@@ -208,21 +168,11 @@
 
       {#each $openViews.filter((view) => !isDetailView(view) && view !== 'dashboard' && view !== 'todo') as view (view)}
         <div hidden={view !== $activeView} class="min-w-0 flex-1 overflow-y-auto px-4 py-5 md:px-7">
-          {#if view === 'calendar'}
-            <SignInGate server={$activeServer} active={view === $activeView}>
-              {#if $activeServer}<CalendarView server={$activeServer} project={$activeProject} />{/if}
-            </SignInGate>
-          {:else if view === 'assistant'}
-            <AssistantView />
-          {:else if view === 'settings'}
-            <SettingsView />
-          {:else if view === 'about'}
-            <AboutView onClose={() => closeView('about')} />
-          {/if}
+          <SharedView {view} active={view === $activeView} />
         </div>
       {/each}
     </main>
   </div>
 
-  {#if !windowView && !$hasSidebar}<BottomBar current={place} />{/if}
+  {#if !windowView && !$hasSidebar}<BottomBar places={PLACES} current={place} />{/if}
 </div>
