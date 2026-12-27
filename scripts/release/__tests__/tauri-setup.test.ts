@@ -212,12 +212,15 @@ describe('the crate', () => {
 
   it('runs one copy of the app per channel, with the plugin first so a second copy ends before it opens anything', () => {
     const lib = read('src-tauri', 'src', 'lib.rs');
+    const singleInstance = read('src-tauri', 'src', 'single_instance.rs');
     const plugins = [...lib.matchAll(/\.plugin\(([\w:]+)/g)].map((match) => match[1]);
 
-    expect(plugins[0]).toBe('tauri_plugin_single_instance::init');
+    // The app's wrapper, which tries again when the other copy is just quitting.
+    expect(plugins[0]).toBe('single_instance::init');
+    expect(singleInstance).toMatch(/tauri_plugin_single_instance::init\(/);
     expect(cargo).toMatch(/tauri-plugin-single-instance = /);
     // The callback brings the first copy's window forward.
-    expect(lib).toMatch(/fn show_main_window[^}]*unminimize[^}]*show\(\)[^}]*set_focus/s);
+    expect(singleInstance).toMatch(/fn show_main_window[^}]*unminimize[^}]*show\(\)[^}]*set_focus/s);
   });
 
   it('registers the commands that the webview calls, by the names it calls them with', () => {

@@ -31,6 +31,7 @@ export const config: WebdriverIO.Config = {
     './specs/sign-in.spec.ts',
     './specs/restart.spec.ts',
     './specs/single-instance.spec.ts',
+    './specs/quitting-instance.spec.ts',
     './specs/detail-tabs.spec.ts',
     './specs/workbench.spec.ts',
     './specs/layout-choice.spec.ts',

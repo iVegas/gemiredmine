@@ -3,7 +3,7 @@
 **Start here.** This file says what is done, what is next, and how to check it. The reasoning and the full
 specification of the remaining work are in [`plan.md`](./plan.md).
 
-*Last updated 2026-12-23 (MIT licence; see "Decisions before stable"). Before: 2026-12-22 (Capacitor removed; see "Android"). Before: 2026-12-22 (gate G5 on a Windows runner; see "Gate G5: the MSIX upgrade"). Before: 2026-12-21 (quieter end-to-end logs; see "Quieter end-to-end logs"). Before: 2026-12-20 (gate G6 as an end-to-end spec; see "Gate G6: an Electrobun-era data folder"). Before: 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
+*Last updated 2026-12-27 (a start while the last copy quits; see "A start while the last copy is quitting"). Before: 2026-12-23 (MIT licence; see "Decisions before stable"). Before: 2026-12-22 (Capacitor removed; see "Android"). Before: 2026-12-22 (gate G5 on a Windows runner; see "Gate G5: the MSIX upgrade"). Before: 2026-12-21 (quieter end-to-end logs; see "Quieter end-to-end logs"). Before: 2026-12-20 (gate G6 as an end-to-end spec; see "Gate G6: an Electrobun-era data folder"). Before: 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
 
 **Keep this file current.** Whoever does a step updates this file in the same pull request: the status table, the
 commit SHAs, anything that went differently from the plan, and what you learned about the environment. Put a decision
@@ -313,7 +313,8 @@ screen). This choice has to be respected per server creds set on login. We need 
 username/pass login flow. Add task details view, and log entry view."
 
 **Single instance**
-- `tauri-plugin-single-instance` 2.5.4, registered first. A second start of the same channel brings the first copy's main window forward
+- `tauri-plugin-single-instance` 2.5.4, registered first *(since 2026-12-27 through a wrapper that tries again; see
+  "A start while the last copy is quitting")*. A second start of the same channel brings the first copy's main window forward
   (unminimise, show, focus) and ends with exit code 0. The lock is the channel's identifier (a D-Bus name on Linux, a named mutex on Windows), so
   channels still run side by side. Without a D-Bus session the plugin lets the app start normally. Nothing else changed for view windows.
 - **Multiple servers at once is not done** (the owner: out of scope). The tabs of a task and a log entry are bound to the server they were opened
@@ -837,6 +838,7 @@ Wayland, with no X server. How to run them is under "Recipes", "End-to-end tests
     (130 tasks).
   - `restart`: the dashboard comes back after a restart without a sign-in form, from the database and the keyring.
   - `single-instance`: a second start exits with 0 and the first copy keeps its one window.
+  - `quitting-instance` (Linux, since 2026-12-27): a start whose hand-over the last copy never answers opens the app.
   - `detail-tabs`: a task from the dashboard and a log entry from the calendar open in tabs.
   - `view-window`: a tab dragged out of the main window opens `view-todo`, and dropped back it closes that window
     and returns as a tab.
@@ -1074,6 +1076,27 @@ The two are unrelated:
   (`at-spi2-core`, which provides `org.a11y.Bus`). The Fedora image already had it. The Ubuntu image installs it now.
 
 **Verified here:** the five spec files of `main` pass in all four Linux configurations, with no line of either kind.
+
+## A start while the last copy is quitting (2026-12-27)
+
+On Linux a start could end in a panic (`PluginInitialization("single-instance", "failed to forward arguments to the
+running instance: ...NoReply...")`). The plugin found the last copy's D-Bus name and called it, and that copy left the
+bus before it answered. `restart.spec.ts` ran into it once, because WebDriver ends the app and starts it again at once.
+
+- **The plugin does not handle it.** 2.5.5, the latest 2.x, forwards the same way as 2.5.4: one call, and an error when
+  it fails. Up to 2.5.3 the second copy ended with exit code 0 instead, and no window opened. So the version stays.
+- **`src-tauri/src/single_instance.rs`** wraps the plugin and tries again, every 100 ms and 20 times at most. The name
+  is free once the last copy is gone, so the next attempt makes this copy the running one. The wrapper is a plugin
+  itself, so it is still the first, and a second copy still ends before it opens anything.
+- **`quitting-instance.spec.ts`** makes the race certain, on a D-Bus session of its own: it stops the last copy
+  (SIGSTOP), starts the next, waits until `dbus-monitor` shows the call, and kills the last copy.
+- **What is left:** a copy that answers and then goes still ends the second start with exit code 0 and no window. When
+  the window is closed normally that takes about 15 ms. Releasing the name when the main window is destroyed did not
+  make it measurably shorter.
+
+**Verified here** (Ubuntu 22.04, weston): the spec fails on the build before the change, with that panic, and passes
+after it. Killing a copy 40 to 100 ms after the next start, for a minute: 15 of 134 starts panicked before, 0 of
+130 after. All ten spec files pass.
 
 ## Before: land PR 2, then PR 2b (done)
 
