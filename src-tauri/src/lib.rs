@@ -10,6 +10,8 @@ mod credentials;
 mod mcp;
 mod microphone;
 mod pointer;
+#[cfg(desktop)]
+mod single_instance;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -333,16 +335,6 @@ fn create_main_window(
     Ok(())
 }
 
-/// Brings the main window forward, for a second start of the app.
-#[cfg(desktop)]
-fn show_main_window(app: &tauri::AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
-}
-
 /// Whether the primary mouse button is held down anywhere on screen. The window layer needs it to follow a
 /// view window that the user drags by its title bar. A synchronous command, so it runs on the main thread,
 /// which GDK requires.
@@ -362,9 +354,7 @@ pub fn run() {
     // One copy of the app runs per channel. This plugin has to be the first, so that a second copy hands over and
     // ends before it opens anything. The channels have their own identifiers, so they still run side by side.
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-        show_main_window(app);
-    }));
+    let builder = builder.plugin(single_instance::init());
     builder
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_fs::init())
