@@ -1,16 +1,18 @@
 <script lang="ts">
   import { unreadOutside } from '../lib/assistant-dock';
   import { openView } from '../lib/views';
-  import { PLACES } from './navigation';
+  import type { Place } from '../lib/places';
 
   // The navigation on a phone, in reach of the thumb.
 
+  /** Where the user can go in this theme */
+  export let places: readonly Place[];
   /** The place the user is in */
   export let current: string;
 </script>
 
 <nav aria-label="Main" class="flex shrink-0 border-t border-gray-200 bg-gray-100 text-gray-700">
-  {#each PLACES as { view, title, icon } (view)}
+  {#each places as { view, title, icon } (view)}
     <button
       type="button"
       aria-current={current === view ? 'page' : undefined}

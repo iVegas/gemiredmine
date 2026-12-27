@@ -7,7 +7,7 @@
   import { activeProject, activeServer, selectProject } from '../lib/store';
   import { openView } from '../lib/views';
   import { hoursPerDay } from '../lib/work-day';
-  import { projectColor } from './colors';
+  import { projectColor } from '../lib/project-colors';
   import { PLACES } from './navigation';
 
   /** The place the user is in */

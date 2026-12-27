@@ -101,7 +101,7 @@ describe('the Workbench theme', () => {
     api.listTaskLogEntries.mockResolvedValue([]);
     api.listTimeActivities.mockResolvedValue([{ id: 8, name: 'Development' }]);
     api.listTaskOptions.mockResolvedValue({
-      statuses: [{ id: 1, name: 'New' }, { id: 2, name: 'In progress' }],
+      statuses: [{ id: 1, name: 'New', closed: false }, { id: 2, name: 'In progress', closed: false }],
       priorities: [{ id: 2, name: 'Normal' }],
     });
     api.getAssistantSettings.mockResolvedValue({ provider: 'openai-compatible', baseUrl: '', model: '', voice: null } as never);

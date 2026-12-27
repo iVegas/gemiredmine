@@ -8,7 +8,7 @@
   import { today } from '../lib/today';
   import { openLogEntry, openTask } from '../lib/views';
   import { hoursPerDay } from '../lib/work-day';
-  import { projectColor } from './colors';
+  import { projectColor } from '../lib/project-colors';
 
   // The home of this theme: a day, and the time the user logged in it, as a block to fill. Redmine keeps the day and the
   // hours of an entry and not when it was, so the blocks have a size and no clock.
