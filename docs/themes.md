@@ -14,15 +14,19 @@ not work well.
 | The note to users who had the app before there was a choice | `src/mainview/ThemeNotice.svelte` | in Plain, which they have |
 | What the screens load | `src/mainview/lib/screen-data.ts` | yes |
 | A task and a log entry: loading, saving, what a form accepts | `src/mainview/lib/task-screen.ts`, `log-entry-screen.ts` | yes |
-| A day's time, changed with one click | `src/mainview/lib/day-screen.ts` | yes, used by Workbench |
+| A day's time, changed with one click | `src/mainview/lib/day-screen.ts` | yes, used by Workbench and Board |
+| Tasks by status, and moving them | `src/mainview/lib/board-screen.ts` | yes, used by Board |
+| For a theme without tabs: the tasks kept open, a task as a pane, the bar on a phone, the top of a view window | `src/mainview/lib/record-trail.ts`, `TaskPane`, `BottomBar`, `WindowHeader` in `src/mainview/components/` | yes, used by Workbench and Board |
 | The forms, and the lists on a task (history, files, related tasks, time) | `src/mainview/components/` | yes |
 | Sign-in, settings, the assistant, About, the calendar, a log entry | `src/mainview/` | yes |
 | Plain's frame: its navigation, tabs and open view | `src/mainview/PlainLayout.svelte` | no |
 | Plain's other screens | `DashboardView`, `TodoView`, `TaskDetailsView` | no |
 | Workbench | `src/mainview/workbench/` | no |
+| Board | `src/mainview/board/` | no |
 
-Both themes open the same views (`lib/views.ts`), so what was open stays open when the user switches. A theme can give a
-view another name and shape: Workbench calls the dashboard "Day" and the to-do list "My work".
+All themes open the same views (`lib/views.ts`), so what was open stays open when the user switches. A theme can give a
+view another name and shape: Workbench calls the dashboard "Day" and the to-do list
+"My work", and Board shows its board for both.
 
 The shared parts are written with Tailwind's blue for what can be clicked and gray for the rest. A theme with other
 colours gives those two scales new values inside its layout, as `workbench/workbench.css` does.
@@ -63,6 +67,21 @@ of the stable channel.
 - **Status and priority** change in place. Redmine answers a change that the user's role does not allow as if it had
   worked, so the task is read again and the screen says when the old value stayed.
 
+## Board
+
+The user's open tasks as cards, in a column for each status in the order of the server. It is a preview, like Workbench.
+
+- **Columns.** A status without a task is a narrow strip, and so is one that closes a task: both are there to drop a card
+  on. A closed task leaves the board, because the board shows open tasks; the message about the move has an Undo.
+- **Moving.** A card is dragged with a mouse or a pen, or moved with its "Move" button, which is the way for the keyboard,
+  screen readers and fingers (a finger scrolls the board). Dragging follows pointer events and not the browser's own drag
+  and drop, which differs between webviews (`lib/card-drag.ts`).
+- **What Redmine allows.** Redmine's API does not say which statuses a role may set, so every one is offered. The card moves
+  at once, the task is read again, and the card goes back with a message when Redmine refused or silently kept the status.
+- **Widths.** From 960 pixels an open task stands beside the board, from 768 pixels in its place. Below that, on a phone,
+  one status is shown at a time and the places are at the bottom.
+- **Time.** +0:30 on a card logs half an hour today, by the same rules as in Workbench. The bar at the top counts the day.
+
 ## Adding a theme
 
 1. Write its layout and add it to `themesFor` in `src/mainview/themes.ts`, with `preview: true` until it is good enough for
@@ -77,4 +96,5 @@ again for another theme.
 ## Next
 
 - A month for Workbench that names tasks by their titles; it uses the shared calendar now, which shows their numbers.
+- What users say about Workbench and Board decides which of them stays: there are three themes now, the most there should be.
 - The keyboard-first design ("Keys") waits for what users say; its command line may fit every theme.

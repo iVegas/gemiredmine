@@ -1,0 +1,27 @@
+/*
+ * The Board theme's colours: a plum for what can be clicked and warm grays for the rest, in place of Tailwind's blue and
+ * gray. See workbench/workbench.css, which does the same with other colours.
+ */
+.theme-board {
+  --color-blue-50: #faf3f7;
+  --color-blue-100: #f1dfe9;
+  --color-blue-200: #e3c1d4;
+  --color-blue-300: #cc95b3;
+  --color-blue-400: #ad6189;
+  --color-blue-500: #93416d;
+  --color-blue-600: #7b2c57;
+  --color-blue-700: #651f46;
+  --color-blue-800: #4c1735;
+  --color-blue-900: #371126;
+
+  --color-gray-50: #f8f7f5;
+  --color-gray-100: #f0eeea;
+  --color-gray-200: #e2dfd9;
+  --color-gray-300: #c9c4bb;
+  --color-gray-400: #958e85;
+  --color-gray-500: #6a645d;
+  --color-gray-600: #565049;
+  --color-gray-700: #403b36;
+  --color-gray-800: #2b2724;
+  --color-gray-900: #1c1917;
+}

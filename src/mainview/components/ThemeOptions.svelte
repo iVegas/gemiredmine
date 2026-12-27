@@ -8,7 +8,7 @@
   export let onChoose: (id: string) => void;
 </script>
 
-<fieldset class="grid gap-3 sm:grid-cols-2">
+<fieldset class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-3">
   <legend class="sr-only">Layout</legend>
   {#each THEMES as theme (theme.id)}
     <label class="cursor-pointer overflow-hidden rounded-lg border bg-white text-sm focus-within:ring-2 focus-within:ring-blue-500 {chosen === theme.id ? 'border-blue-600' : 'border-gray-300 hover:border-gray-400'}">
