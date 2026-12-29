@@ -1,0 +1,87 @@
+namespace gemiredmine.redmine
+
+const HOST: str = "https://redmine.test/pm"
+
+priv fn access() -> Access { Access { base_url: HOST, api_key: "k" } }
+
+priv fn answers(path: str, status: u16, body: str) -> http.ClientStubConfig {
+    http.ClientStubConfig.empty().with_route(http.StubRoute.text(.Get, .Exact("/pm$path"), status, body))
+}
+
+priv fn issues_page(from: u64, n: u64, total: u64) -> str {
+    let r = Ref { id: 1, name: "x" }
+    let issues = [Issue {
+        id: i, project: r.clone(), tracker: r.clone(), status: r.clone(), priority: r.clone(), subject: "Task $i"
+        due_date: .None, done_ratio: .None
+    } for i in from..from + n]
+    std.json.encode(IssuesPage { issues, total_count: total })
+}
+
+priv fn message_of(config: http.ClientStubConfig) -> str {
+    provide { http.Client.Stub(config.clone()) } {
+        try { let _ = my_tasks(access(), .None)?; "" } catch { ApiError { message, .. } => message.clone() }
+    }
+}
+
+test "a list is read page by page until it is whole" {
+    let q = "/pm/issues.json?assigned_to_id=me&status_id=open&sort=priority%3Adesc&limit=100&offset="
+    let config = http.ClientStubConfig.empty()
+        .with_route(http.StubRoute.text(.Get, .Target("${q}0"), 200, issues_page(1, 100, 130)))
+        .with_route(http.StubRoute.text(.Get, .Target("${q}100"), 200, issues_page(101, 30, 130)))
+    provide { http.Client.Stub(move config) } {
+        let tasks = my_tasks(access(), .None)?
+        assert tasks.len() == 130 && tasks[129].id == 130
+    }
+}
+
+test "a server that moved is named, and the request is not sent on" {
+    let path = "/issues.json"
+    let to = "https://new.test/pm/issues.json?limit=100"
+    assert redirect_message(.Some(to), "$HOST$path", path)
+        == "The server moved to https://new.test/pm. Use that address as the server URL."
+    assert redirect_message(.Some("https://sso.test/auth?next=%2F"), "$HOST$path", path)
+        == "The server redirected to https://sso.test instead of answering. Check the server URL, and any proxy or login gateway in front of it."
+    assert redirect_message(.None, "$HOST$path", path)
+        == "The server redirected the request without saying where. Check the server URL."
+}
+
+test "a refusal is told in the words of the server" {
+    assert refusal_text(r#"{"errors":["Subject cannot be blank","Hours is invalid."," "]}"#) == "Subject cannot be blank. Hours is invalid."
+    assert refusal_text("<html>") == ""
+    assert message_of(answers("/issues.json", 422, r#"{"errors":["Nope"]}"#)) == "Nope."
+    assert message_of(answers("/issues.json", 500, "")) == "Redmine API request failed: 500"
+    assert message_of(answers("/issues.json", 200, "<html>")) == "The server sent an answer that is not from Redmine."
+}
+
+test "a password that is wrong and an account without a key are told apart" {
+    let asked = Access { base_url: HOST, login: "alice", password: "пароль" }
+    provide { http.Client.Stub(answers("/users/current.json", 401, "")) } {
+        assert (try { let _ = sign_in(asked)?; "" } catch { ApiError { message, .. } => message.clone() }) == "Invalid username or password."
+    }
+    provide { http.Client.Stub(answers("/users/current.json", 200, r#"{"user":{"id":1,"login":"alice"}}"#)) } {
+        assert (try { let _ = sign_in(asked)?; "" } catch { ApiError { message, .. } => message.clone() }).contains("REST API")
+    }
+}
+
+test "an answer with fields that the app does not know is read" {
+    let body = r#"{"issue":{"id":5,"project":{"id":1,"name":"W"},"tracker":{"id":1,"name":"Bug"},"status":{"id":1,"name":"New"},
+        "priority":{"id":2,"name":"Normal"},"subject":"S","description":null,"estimated_hours":null,"spent_hours":3,"is_private":false,
+        "custom_fields":[{"id":1,"name":"Customer","value":["A","B"]},{"id":2,"name":"Empty"}],"journals":[{"id":1,"user":{"id":1,"name":"A"},
+        "notes":"","created_on":"2026-12-01T10:00:00Z","details":[{"property":"attr","name":"status_id","old_value":null,"new_value":"2"}]}]}}"#
+    provide { http.Client.Stub(answers("/issues/5.json", 200, body)) } {
+        let got = issue(access(), 5)?
+        assert got.spent_hours == .Some(3.0) && got.estimated_hours is .None && got.due_date is .None
+        assert got.custom_fields.len() == 2 && got.journals[0].details[0].new_value == .Some("2")
+    }
+}
+
+test "only what changes is sent" {
+    assert std.json.encode(IssueChangeBody { issue: IssueChange { status_id: .Some(2), priority_id: .None } }) == r#"{"issue":{"status_id":2}}"#
+}
+
+test "an address is cleaned, and one that is not a web address is refused" {
+    assert server_url(" https://redmine.test/pm/ ")? == HOST
+    for bad in ["", "redmine.test", "ftp://redmine.test", "https://"] {
+        assert (try server_url(bad)).is_err()
+    }
+}

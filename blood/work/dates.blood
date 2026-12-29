@@ -1,0 +1,99 @@
+/// Days, hours and the month grid. Days are `YYYY-MM-DD` texts, as Redmine sends them, so they compare in order.
+namespace gemiredmine.work
+
+pub const WEEKDAYS: [str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+@derive(Copy, Eq) pub struct Month { pub year: i32, pub month: std.time.Month }
+
+@derive(Copy) pub struct GridDay { pub date: std.time.Date, pub in_month: bool, pub is_today: bool }
+
+pub fn Month.of(d: std.time.Date) -> Month { Month { year: d.year, month: d.month } }
+
+pub fn Month.first(m: Month) -> std.time.Date { std.time.Date { year: m.year, month: m.month, day: 1 } }
+
+pub fn Month.last(m: Month) -> std.time.Date { std.time.add_days(std.time.add_months(m.first(), 1), -1) }
+
+pub fn Month.shift(m: Month, n: i64) -> Month { Month.of(std.time.add_months(m.first(), n)) }
+
+pub fn Month.title(m: Month) -> str { "${std.time.month_long(m.month)} ${m.year}" }
+
+/// Monday is 0.
+pub fn weekday_index(d: std.time.Date) -> i64 {
+    match std.time.weekday(d) { .Mon => 0, .Tue => 1, .Wed => 2, .Thu => 3, .Fri => 4, .Sat => 5, .Sun => 6 }
+}
+
+/// Whole weeks, Monday to Sunday, that cover the month.
+pub fn Month.grid(m: Month, today: std.time.Date) -> Vec<GridDay> {
+    let lead = weekday_index(m.first())
+    let days = lead + m.last().day.to_i64()
+    let weeks = (days + 6) / 7
+    let start = std.time.add_days(m.first(), -lead)
+    let out: Vec<GridDay> = []
+    for i in 0..weeks * 7 {
+        let date = std.time.add_days(start, i)
+        out.push(GridDay { date, in_month: Month.of(date) == m, is_today: day_key(date) == day_key(today) })
+    }
+    out
+}
+
+pub fn day_key(d: std.time.Date) -> str { std.time.format_date(d) }
+
+/// A day as a person reads it: `7 Jan 2027`. What is not a day is shown as it came.
+pub fn show_day(key: str) -> str {
+    let d = try { std.time.parse_date(key)? } catch { std.Malformed => return key.clone() }
+    "${d.day.to_u64()} ${std.time.month_short(d.month)} ${d.year}"
+}
+
+/// A time that Redmine sends in UTC, on the clock of the user.
+pub fn show_time(text: str, zone_seconds: i64) -> str {
+    let t = try { std.time.parse_rfc3339(text)? } catch { std.Malformed => return text.clone() }
+    std.time.format_civil(std.time.at_offset(t, zone_seconds), "%e %b %Y, %H:%M").trim()
+}
+
+/// Hours in ten-thousandths, the precision that is stored.
+priv fn units(hours: f64) -> u64 { if hours > 0.0 { (hours * 10000.0 + 0.5).to_u64() } else { 0 } }
+
+/// Hours with 4 decimals at most, so a value shows what was stored: `1.5 h`.
+pub fn show_hours(hours: f64) -> str {
+    let n = units(hours)
+    let whole = n / 10000
+    let rest = n % 10000
+    if rest == 0 { return "$whole h" }
+    let digits = "${10000 + rest}"
+    let end = digits.len()
+    while end > 1 && digits.byte(end - 1) == '0' { end -= 1 }
+    let tail: view str = digits[1..end]
+    "$whole.$tail h"
+}
+
+/// Hours as on a clock, rounded to the minute: `1:30`.
+pub fn show_clock(hours: f64) -> str {
+    let minutes = if hours > 0.0 { (hours * 60.0 + 0.5).to_u64() } else { 0 }
+    let rest = minutes % 60
+    if rest < 10 { "${minutes / 60}:0$rest" } else { "${minutes / 60}:$rest" }
+}
+
+priv fn all_digits(s: view str, most: u64) -> bool {
+    if s.is_empty() || s.len() > most { return false }
+    for i in 0..s.len() { if !std.text.is_ascii_digit(s.byte(i)) { return false } }
+    true
+}
+
+/// Hours from what the user types: `1`, `1.01`, `1,01` or `1:05`. None when it is not a time above zero.
+pub fn parse_hours(text: str) -> Option<f64> {
+    let value = text.trim()
+    let clock = value.split(":")
+    let decimal = value.replace(",", ".").split(".")
+    let hours: f64 = if clock.len() == 2 {
+        if !all_digits(clock[0], 3) || !all_digits(clock[1], 2) || clock[1].len() != 2 { return .None }
+        let minutes = std.num.parse_f64(clock[1]) ?? 60.0
+        if minutes >= 60.0 { return .None }
+        (std.num.parse_f64(clock[0]) ?? 0.0) + minutes / 60.0
+    } else {
+        if decimal.len() > 2 || !all_digits(decimal[0], 3) { return .None }
+        if decimal.len() == 2 && !all_digits(decimal[1], 4) { return .None }
+        std.num.parse_f64(value.replace(",", ".")) ?? 0.0
+    }
+    let n = units(hours)
+    if n == 0 { .None } else { .Some(n.to_f64() / 10000.0) }
+}

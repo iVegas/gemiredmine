@@ -1,0 +1,456 @@
+/// What the window shows, and how it answers the user. Nothing here does I/O: requests are left in `jobs`.
+namespace gemiredmine.app
+
+@derive(Eq, Copy) pub enum Screen { Dashboard, Calendar, Todo, Settings, About, Task(u64), Entry(u64) }
+
+@derive(Eq, Copy) pub enum Menu { Closed, Project, User, Status, Priority, Activity }
+
+@derive(Eq, Copy) pub enum Input { Name, Url, Login, Hours, Day, Comment }
+
+@derive(Eq, Copy) pub enum CalendarKind { Logs, Tasks }
+
+pub enum Msg {
+    Woken
+    Show(Screen)
+    Back
+    Toggle(Menu)
+    PickProject(Option<u64>)
+    PickServer(u64)
+    PickStatus(u64)
+    PickPriority(u64)
+    PickActivity(u64)
+    Typed { input: Input, text: str }
+    Password(ui.FieldChange)
+    Token(ui.FieldChange)
+    AddServer
+    SignIn
+    SignOut
+    RemoveServer(u64)
+    ShiftMonth(i64)
+    ThisMonth
+    Kind(CalendarKind)
+    Refresh
+    SaveLog
+    EditEntry
+    CancelEdit
+    AskDelete
+    DeleteEntry
+    OpenInRedmine(str)
+}
+
+/// A server the user has added. The key is kept only while the app runs.
+pub struct Server { pub id: u64, pub name: str, pub url: str, pub login: str = "", pub person: str = "", pub key: str = "" }
+
+/// Something that a request brings: what there is, whether more is coming, and why it failed.
+pub struct Loaded<T> { pub data: Option<T> = .None, pub loading: bool = false, pub problem: str = "" }
+
+/// Nothing asked for yet.
+priv fn nothing<T>() -> Loaded<T> { Loaded<T> {} }
+
+pub struct MonthData {
+    pub month: gemiredmine.work.Month
+    pub entries: Vec<gemiredmine.redmine.TimeEntry>
+    pub tasks: Vec<gemiredmine.redmine.Issue>
+}
+
+pub struct TaskData { pub task: gemiredmine.redmine.IssueDetails, pub entries: Vec<gemiredmine.redmine.TimeEntry> }
+
+/// The form that logs time or changes an entry.
+pub struct EntryForm { pub hours: str = "", pub day: str = "", pub activity: Option<u64> = .None, pub comment: str = "" }
+
+pub struct State {
+    pub today: std.time.Date
+    pub zone_seconds: i64 = 0
+    pub session: u64 = 1
+    pub servers: Vec<Server> = []
+    pub active: u64 = 0
+    pub screen: Screen = .Dashboard
+    pub back: Vec<Screen> = []
+    pub menu: Menu = .Closed
+    pub projects: Vec<gemiredmine.redmine.Ref> = []
+    pub project: Option<u64> = .None
+    pub lists: Lists = Lists {}
+    pub tasks: Loaded<Vec<gemiredmine.redmine.Issue>> = nothing()
+    pub overview: Loaded<MonthData> = nothing()
+    pub calendar: Loaded<MonthData> = nothing()
+    pub month: gemiredmine.work.Month
+    pub kind: CalendarKind = .Logs
+    pub task: Loaded<TaskData> = nothing()
+    pub entry: Loaded<gemiredmine.redmine.TimeEntry> = nothing()
+    // Forms
+    pub name: str = ""
+    pub url: str = ""
+    pub login: str = ""
+    pub password: SecretField = SecretField {}
+    pub token: SecretField = SecretField {}
+    pub form: EntryForm = EntryForm {}
+    pub editing: bool = false
+    pub deleting: bool = false
+    pub busy: bool = false
+    pub note: str = ""
+    pub problem: str = ""
+    // For whoever runs the window
+    pub jobs: Vec<Ticket> = []
+    pub save_servers: bool = false
+    pub open_url: str = ""
+}
+
+pub fn State.new(today: std.time.Date) -> State {
+    State { today, month: gemiredmine.work.Month.of(today), form: EntryForm { day: gemiredmine.work.day_key(today) } }
+}
+
+/// Starts with the servers that were saved.
+pub fn State.restore(mut st: State, saved: Saved) {
+    st.servers = saved.servers.clone()
+    st.active = saved.active
+    offer_login(mut st)
+}
+
+/// Offers the name of the user who signed in to the server last time. The password is never kept.
+priv fn offer_login(mut st: State) {
+    let login = if st.server() is .Some(s) { s.login.clone() } else { "" }
+    st.login = move login
+}
+
+pub fn State.server(st: State) -> Option<view Server> {
+    for i in 0..st.servers.len() { if st.servers[i].id == st.active { return .Some(st.servers[i]) } }
+    .None
+}
+
+pub fn State.signed_in(st: State) -> bool { if st.server() is .Some(s) { s.key != "" } else { false } }
+
+pub fn State.project_name(st: State) -> str {
+    if st.project is .Some(id) { for p in st.projects { if p.id == id { return p.name.clone() } } }
+    ""
+}
+
+priv fn access(st: State) -> gemiredmine.redmine.Access {
+    if st.server() is .Some(s) { return gemiredmine.redmine.Access { base_url: s.url.clone(), api_key: s.key.clone() } }
+    gemiredmine.redmine.Access { base_url: "" }
+}
+
+priv fn ask(mut st: State, move job: Job) { st.jobs.push(Ticket { session: st.session, job }) }
+
+priv fn load_tasks(mut st: State) {
+    st.tasks.loading = true
+    let a = access(st)
+    ask(mut st, .Tasks { access: move a, project: st.project })
+}
+
+priv fn load_month(mut st: State, slot: MonthSlot) {
+    let month = if slot is .Dashboard { gemiredmine.work.Month.of(st.today) } else { st.month }
+    if slot is .Dashboard { st.overview.loading = true } else { st.calendar.loading = true }
+    let a = access(st)
+    ask(mut st, .Month { access: move a, project: st.project, slot, month })
+}
+
+priv fn load_task(mut st: State, id: u64) {
+    st.task.loading = true
+    let a = access(st)
+    ask(mut st, .Task { access: move a, id })
+}
+
+/// Asks for what the screen on show needs. With `again`, also for what is there already.
+priv fn load_screen(mut st: State, again: bool) {
+    if !st.signed_in() { return }
+    if st.projects.is_empty() || again {
+        let a = access(st)
+        ask(mut st, .Projects { access: move a })
+    }
+    match st.screen {
+        .Dashboard => {
+            if again || (st.overview.data is .None && !st.overview.loading) { load_month(mut st, .Dashboard) }
+            if again || (st.tasks.data is .None && !st.tasks.loading) { load_tasks(mut st) }
+        }
+        .Todo => if again || (st.tasks.data is .None && !st.tasks.loading) { load_tasks(mut st) }
+        .Calendar => if again || (st.calendar.data is .None && !st.calendar.loading) { load_month(mut st, .Calendar) }
+        .Task(id) => {
+            st.task = Loaded<TaskData> { data: if again { st.task.data.clone() } else { .None } }
+            load_task(mut st, id)
+        }
+        .Entry(id) => {
+            st.entry = Loaded<gemiredmine.redmine.TimeEntry> { data: if again { st.entry.data.clone() } else { .None }, loading: true }
+            let a = access(st)
+            ask(mut st, .Entry { access: move a, id })
+        }
+        .Settings | .About => ()
+    }
+    if (st.screen is .Task(_) || st.screen is .Entry(_)) && st.lists.activities.is_empty() {
+        let a = access(st)
+        ask(mut st, .Lists { access: move a })
+    }
+}
+
+/// Forgets everything that came from the server in use. Answers that are still on their way are for the session before.
+priv fn forget(mut st: State) {
+    st.session += 1
+    st.projects = []
+    st.project = .None
+    st.lists = Lists {}
+    forget_work(mut st)
+    st.task = Loaded<TaskData> {}
+    st.entry = Loaded<gemiredmine.redmine.TimeEntry> {}
+    st.busy = false
+}
+
+priv fn forget_work(mut st: State) {
+    st.tasks = Loaded<Vec<gemiredmine.redmine.Issue>> {}
+    st.overview = Loaded<MonthData> {}
+    st.calendar = Loaded<MonthData> {}
+}
+
+priv fn show(mut st: State, screen: Screen) {
+    st.screen = screen
+    st.note = ""
+    st.problem = ""
+    st.editing = false
+    st.deleting = false
+    st.busy = false
+    st.form = EntryForm { day: gemiredmine.work.day_key(st.today) }
+}
+
+priv fn sign_in(mut st: State) {
+    let .Some(s) = st.server() else { return }
+    let token = st.token.value().trim()
+    let made = gemiredmine.redmine.Access {
+        base_url: s.url.clone(), api_key: token.clone(), login: st.login.trim(), password: st.password.value()
+    }
+    if token == "" && (made.login == "" || made.password == "") {
+        st.problem = "Enter your username and password, or an API key."
+        return
+    }
+    st.busy = true
+    st.problem = ""
+    let server = st.active
+    ask(mut st, .SignIn { server, access: move made })
+}
+
+priv fn add_server(mut st: State) {
+    let url = try { gemiredmine.redmine.server_url(st.url)? } catch {
+        gemiredmine.redmine.ApiError { message, .. } => { st.problem = message.clone(); return }
+    }
+    let id: u64 = 1
+    for s in st.servers { if s.id >= id { id = s.id + 1 } }
+    let typed = st.name.trim()
+    let name = if typed == "" { url.clone() } else { move typed }
+    st.servers.push(Server { id, name, url })
+    st.name = ""
+    st.url = ""
+    st.save_servers = true
+    let login = st.login.clone()
+    use_server(mut st, id)
+    st.login = move login
+    // What was typed next to the address signs in at once. Without it, the sign-in form comes next.
+    if st.token.value() != "" || st.password.value() != "" { sign_in(mut st) }
+}
+
+priv fn use_server(mut st: State, id: u64) {
+    forget(mut st)
+    st.active = id
+    st.back = []
+    st.save_servers = true
+    offer_login(mut st)
+    show(mut st, .Dashboard)
+    load_screen(mut st, false)
+}
+
+priv fn picked(list: [gemiredmine.redmine.Ref], i: u64) -> Option<u64> { if i < list.len() { .Some(list[i].id) } else { .None } }
+
+priv fn change_task(mut st: State, move change: gemiredmine.redmine.IssueChange) {
+    st.menu = .Closed
+    let .Task(id) = st.screen else { return }
+    st.busy = true
+    st.problem = ""
+    let a = access(st)
+    ask(mut st, .ChangeTask { access: move a, id, change })
+}
+
+priv fn save_log(mut st: State) {
+    st.problem = ""
+    st.note = ""
+    let .Some(hours) = gemiredmine.work.parse_hours(st.form.hours) else {
+        st.problem = "Enter the time as 1.5 or 1:30."
+        return
+    }
+    if (try std.time.parse_date(st.form.day.trim())).is_err() {
+        st.problem = "Enter the date as 2027-01-31."
+        return
+    }
+    let .Some(activity_id) = st.form.activity else {
+        st.problem = "Choose an activity."
+        return
+    }
+    let draft = gemiredmine.redmine.EntryDraft {
+        issue_id: if st.screen is .Task(task) { .Some(task) } else { .None }
+        spent_on: st.form.day.trim(), hours, activity_id, comments: st.form.comment.clone()
+    }
+    let id: Option<u64> = if st.screen is .Entry(entry) { .Some(entry) } else { .None }
+    st.busy = true
+    let a = access(st)
+    ask(mut st, .SaveEntry { access: move a, id, draft })
+}
+
+pub fn update(mut st: State, move msg: Msg) {
+    match move msg {
+        .Woken => ()
+        .Show(screen) => {
+            st.menu = .Closed
+            if screen != st.screen {
+                if screen is .Task(_) || screen is .Entry(_) { st.back.push(st.screen) } else { st.back = [] }
+                show(mut st, screen)
+                load_screen(mut st, false)
+            }
+        }
+        .Back => {
+            let to = (try st.back.pop()).ok() ?? Screen.Dashboard
+            show(mut st, to)
+            load_screen(mut st, false)
+        }
+        .Toggle(menu) => st.menu = if st.menu == menu { .Closed } else { menu }
+        .PickProject(project) => {
+            st.menu = .Closed
+            if project != st.project {
+                st.project = project
+                st.session += 1
+                forget_work(mut st)
+                load_screen(mut st, true)
+            }
+        }
+        .PickServer(id) => { st.menu = .Closed; if id != st.active { use_server(mut st, id) } }
+        .PickStatus(i) => {
+            let id = picked(st.lists.statuses, i)
+            change_task(mut st, gemiredmine.redmine.IssueChange { status_id: id, priority_id: .None })
+        }
+        .PickPriority(i) => {
+            let id = picked(st.lists.priorities, i)
+            change_task(mut st, gemiredmine.redmine.IssueChange { status_id: .None, priority_id: id })
+        }
+        .PickActivity(i) => { st.menu = .Closed; st.form.activity = picked(st.lists.activities, i) }
+        .Typed { input, text } => match input {
+            .Name => st.name = move text
+            .Url => st.url = move text
+            .Login => st.login = move text
+            .Hours => st.form.hours = move text
+            .Day => st.form.day = move text
+            .Comment => st.form.comment = move text
+        }
+        .Password(change) => st.password.change(change)
+        .Token(change) => st.token.change(change)
+        .AddServer => { st.problem = ""; add_server(mut st) }
+        .SignIn => sign_in(mut st)
+        .SignOut => {
+            st.menu = .Closed
+            for s in mut st.servers { if s.id == st.active { s.key = "" } }
+            forget(mut st)
+            offer_login(mut st)
+            show(mut st, .Dashboard)
+        }
+        .RemoveServer(id) => {
+            st.servers.retain { s => s.id != id }
+            st.save_servers = true
+            if id == st.active {
+                forget(mut st)
+                st.active = if st.servers.is_empty() { 0 } else { st.servers[0].id }
+                offer_login(mut st)
+            }
+        }
+        .ShiftMonth(n) => { st.month = st.month.shift(n); load_month(mut st, .Calendar) }
+        .ThisMonth => { st.month = gemiredmine.work.Month.of(st.today); load_month(mut st, .Calendar) }
+        .Kind(kind) => st.kind = kind
+        .Refresh => load_screen(mut st, true)
+        .SaveLog => if !st.busy { save_log(mut st) }
+        .EditEntry => if st.entry.data is .Some(e) {
+            let comment = if e.comments is .Some(text) { text.clone() } else { "" }
+            st.form = EntryForm {
+                hours: gemiredmine.work.show_hours(e.hours).trim_matches(" h"), day: e.spent_on.clone()
+                activity: .Some(e.activity.id), comment
+            }
+            st.editing = true
+            st.note = ""
+        }
+        .CancelEdit => { st.editing = false; st.deleting = false; st.problem = ""; st.menu = .Closed }
+        .AskDelete => st.deleting = true
+        .DeleteEntry => if st.screen is .Entry(id) {
+            st.busy = true
+            let a = access(st)
+            ask(mut st, .DeleteEntry { access: move a, id })
+        }
+        .OpenInRedmine(path) => if st.server() is .Some(s) { st.open_url = "${s.url}$path" }
+    }
+}
+
+/// Takes in what a request brought.
+pub fn receive(mut st: State, move got: Answer) {
+    if got.session != st.session { return }
+    match move got.reply {
+        .SignedIn { server, user } => {
+            st.busy = false
+            st.password.clear()
+            st.token.clear()
+            st.login = ""
+            let key = if user.api_key is .Some(k) { k.clone() } else { "" }
+            for s in mut st.servers {
+                if s.id == server {
+                    s.key = key.clone()
+                    s.login = user.login.clone()
+                    s.person = "${user.firstname} ${user.lastname}".trim()
+                }
+            }
+            st.save_servers = true
+            show(mut st, .Dashboard)
+            load_screen(mut st, false)
+        }
+        .Projects { projects } => {
+            st.projects = move projects
+            st.projects.sort_by { a, b => a.name.cmp(b.name) }
+        }
+        .Tasks { tasks } => st.tasks = Loaded<Vec<gemiredmine.redmine.Issue>> { data: .Some(move tasks) }
+        .Month { slot, month, entries, tasks } => {
+            let data = MonthData { month, entries: move entries, tasks: move tasks }
+            if slot is .Dashboard { st.overview = Loaded<MonthData> { data: .Some(move data) } }
+            // The user may have gone on to another month since.
+            else if month == st.month { st.calendar = Loaded<MonthData> { data: .Some(move data) } }
+        }
+        .Lists { lists } => {
+            if st.form.activity is .None && !lists.activities.is_empty() { st.form.activity = .Some(lists.activities[0].id) }
+            st.lists = move lists
+        }
+        .Task { task, entries } => {
+            if st.screen == Screen.Task(task.id) {
+                st.task = Loaded<TaskData> { data: .Some(TaskData { task: move task, entries: move entries }) }
+                if st.form.activity is .None && !st.lists.activities.is_empty() { st.form.activity = .Some(st.lists.activities[0].id) }
+            }
+        }
+        .Entry { entry } => if st.screen == Screen.Entry(entry.id) { st.entry = Loaded<gemiredmine.redmine.TimeEntry> { data: .Some(move entry) } }
+        .Saved { note } => {
+            forget_work(mut st)
+            if note == "Deleted." {
+                update(mut st, .Back)
+            } else {
+                let screen = st.screen
+                show(mut st, screen)
+                load_screen(mut st, true)
+            }
+            st.note = move note
+        }
+        .Failed { part, status, message } => {
+            // The key does not work any more, so the sign-in form comes back.
+            if status == 401 && !(part is .SignIn { server: _ }) {
+                for s in mut st.servers { if s.id == st.active { s.key = "" } }
+                forget(mut st)
+                offer_login(mut st)
+                st.problem = move message
+                return
+            }
+            match part {
+                .Tasks => { st.tasks.loading = false; st.tasks.problem = move message }
+                .Month(.Dashboard) => { st.overview.loading = false; st.overview.problem = move message }
+                .Month(.Calendar) => { st.calendar.loading = false; st.calendar.problem = move message }
+                .Task(_) => { st.task.loading = false; st.task.problem = move message }
+                .Entry(_) => { st.entry.loading = false; st.entry.problem = move message }
+                .Projects | .Lists => ()
+                .SignIn { server: _ } | .Save => { st.busy = false; st.problem = move message }
+            }
+        }
+    }
+}

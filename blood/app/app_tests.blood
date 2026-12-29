@@ -1,0 +1,135 @@
+namespace gemiredmine.app
+
+priv fn today() -> std.time.Date { std.time.Date { year: 2026, month: 12, day: 29 } }
+
+priv fn ref(id: u64) -> gemiredmine.redmine.Ref { gemiredmine.redmine.Ref { id, name: "N$id" } }
+
+priv fn issue(id: u64) -> gemiredmine.redmine.Issue {
+    gemiredmine.redmine.Issue {
+        id, project: ref(1), tracker: ref(1), status: ref(1), priority: ref(2), subject: "Task $id"
+        due_date: .Some("2026-12-28"), done_ratio: .None
+    }
+}
+
+/// A user who is signed in to one server, with nothing asked for yet.
+priv fn signed_in() -> State {
+    let st = State.new(today())
+    st.servers = [Server { id: 1, name: "Mock", url: "https://redmine.test", login: "alice", key: "k" }]
+    st.active = 1
+    st
+}
+
+priv fn typed(mut f: SecretField, text: str) {
+    let at = f.shown().selection
+    f.change(ui.FieldChange { operation: .Type, selection: at, text: text.clone() })
+}
+
+test "a password is shown as dots, one for each character" {
+    let f = SecretField {}
+    typed(mut f, "sé")
+    typed(mut f, "к")
+    assert f.value() == "séк" && f.shown().value == "•••"
+    // The caret goes before the last character, and the one before it is deleted.
+    f.change(ui.FieldChange { operation: .Backspace, selection: ui.doc.Selection { anchor: 6, caret: 6 } })
+    assert f.value() == "sк" && f.shown().value == "••" && f.shown().selection.caret == 3
+    f.change(ui.FieldChange { operation: .Type, selection: ui.doc.Selection { anchor: 0, caret: 6 }, text: "x" })
+    assert f.value() == "x"
+    f.clear()
+    assert f.value() == "" && f.shown().value == ""
+}
+
+test "adding a server signs in with what was typed next to it" {
+    let st = State.new(today())
+    st.url = "redmine.test"
+    update(mut st, .AddServer)
+    assert st.servers.is_empty() && st.problem.contains("http://")
+    st.url = "https://redmine.test/"
+    st.login = "alice"
+    typed(mut st.password, "secret")
+    update(mut st, .AddServer)
+    assert st.servers.len() == 1 && st.servers[0].name == "https://redmine.test" && st.save_servers
+    assert st.jobs.len() == 1 && st.busy
+    assert st.jobs[0].job is .SignIn { server, access } && server == 1 && access.login == "alice" && access.password == "secret"
+
+    let user = gemiredmine.redmine.User { id: 1, login: "alice", firstname: "Alice", lastname: "Example", api_key: .Some("k") }
+    receive(mut st, Answer { session: st.session, reply: .SignedIn { server: 1, user } })
+    assert st.signed_in() && st.servers[0].person == "Alice Example" && st.password.value() == "" && !st.busy
+    // The dashboard asks for the projects, the month and the tasks.
+    assert st.jobs.len() == 4
+}
+
+test "an answer for a project that was left is dropped" {
+    let st = signed_in()
+    update(mut st, .Refresh)
+    let before = st.session
+    update(mut st, .PickProject(.Some(3)))
+    receive(mut st, Answer { session: before, reply: .Tasks { tasks: [issue(1)] } })
+    assert st.tasks.data is .None && st.tasks.loading
+    receive(mut st, Answer { session: st.session, reply: .Tasks { tasks: [issue(2)] } })
+    assert st.tasks.data is .Some(tasks) && tasks[0].id == 2 && !st.tasks.loading
+}
+
+test "a month that was left is not shown" {
+    let st = signed_in()
+    update(mut st, .Show(.Calendar))
+    let december = st.month
+    update(mut st, .ShiftMonth(1))
+    receive(mut st, Answer { session: st.session, reply: .Month { slot: .Calendar, month: december, entries: [], tasks: [] } })
+    assert st.calendar.data is .None && st.calendar.loading
+}
+
+test "time is logged on the open task, and not before the form is right" {
+    let st = signed_in()
+    update(mut st, .Show(.Task(7)))
+    receive(mut st, Answer { session: st.session, reply: .Lists { lists: Lists { activities: [ref(8), ref(9)] } } })
+    st.jobs.clear()
+    update(mut st, .SaveLog)
+    assert st.jobs.is_empty() && st.problem.contains("1:30")
+    update(mut st, .Typed { input: .Hours, text: "1:30" })
+    update(mut st, .Typed { input: .Day, text: "tomorrow" })
+    update(mut st, .SaveLog)
+    assert st.jobs.is_empty() && st.problem.contains("date")
+    update(mut st, .Typed { input: .Day, text: "2026-12-28" })
+    update(mut st, .PickActivity(1))
+    update(mut st, .SaveLog)
+    assert st.jobs.len() == 1 && st.jobs[0].job is .SaveEntry { id: .None, draft, .. }
+        && draft.issue_id == .Some(7) && draft.hours == 1.5 && draft.activity_id == 9 && draft.spent_on == "2026-12-28"
+    // A second press while it is on its way does not log it twice.
+    update(mut st, .SaveLog)
+    assert st.jobs.len() == 1
+    receive(mut st, Answer { session: st.session, reply: .Saved { note: "Logged 1.5 h." } })
+    assert st.note == "Logged 1.5 h." && st.form.hours == "" && !st.busy && st.task.loading
+}
+
+test "a key that stopped working brings the sign-in form back" {
+    let st = signed_in()
+    receive(mut st, Answer { session: st.session, reply: .Failed { part: .Tasks, status: 401, message: "Sign in again." } })
+    assert !st.signed_in() && st.problem == "Sign in again." && st.login == "alice"
+}
+
+test "servers are kept, and keys are not" {
+    provide { std.sys.Clock.Live, sql.sqlite.Memory } {
+        assert load_saved()?.servers.is_empty()
+        let servers = signed_in().servers.clone()
+        servers.push(Server { id: 2, name: "Second", url: "http://second.test" })
+        save(servers, 2)?
+        save(servers, 2)?
+        let saved = load_saved()?
+        assert saved.active == 2 && saved.servers.len() == 2
+        assert saved.servers[0].name == "Mock" && saved.servers[0].login == "alice" && saved.servers[0].key == ""
+    }
+}
+
+test "every screen can be drawn, with data and without" {
+    let st = signed_in()
+    let w = ui.Scene.open<Msg>(1024, 1024.0, 768.0)
+    let sh = ui.FakeShell {}
+    receive(mut st, Answer { session: st.session, reply: .Tasks { tasks: [issue(1), issue(2)] } })
+    for screen in [Screen.Dashboard, Screen.Calendar, Screen.Settings, Screen.About, Screen.Entry(1), Screen.Todo] {
+        st.screen = screen
+        w.invalidate()
+        let _ = w.step_with(st, mut sh, ui.OutlineText {}, draw)
+        // The header alone is 8 nodes.
+        assert w.node_count() > 12
+    }
+}

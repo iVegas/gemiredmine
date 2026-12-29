@@ -1,0 +1,137 @@
+/// What Redmine's REST API sends and takes, in the parts that the app uses.
+namespace gemiredmine.redmine
+
+/// A thing that has an id and a name: a project, a status, a priority, a user.
+@derive(std.Json, Eq)
+pub struct Ref { pub id: u64, pub name: str = "" }
+
+/// Another task, where Redmine gives only its number.
+@derive(std.Json, Eq)
+pub struct IssueRef { pub id: u64, pub subject: Option<str> }
+
+@derive(std.Json)
+pub struct Issue {
+    pub id: u64
+    pub project: Ref
+    pub tracker: Ref
+    pub status: Ref
+    pub priority: Ref
+    pub subject: str
+    pub due_date: Option<str>
+    pub done_ratio: Option<u64>
+}
+
+@derive(std.Json)
+pub struct CustomField { pub id: u64, pub name: str, pub value: std.json.Value = .Null }
+
+@derive(std.Json)
+pub struct Change { pub property: str, pub name: str, pub old_value: Option<str>, pub new_value: Option<str> }
+
+@derive(std.Json)
+pub struct Journal {
+    pub id: u64
+    pub user: Ref
+    pub notes: Option<str>
+    pub created_on: str = ""
+    pub private_notes: Option<bool>
+    pub details: Vec<Change> = []
+}
+
+@derive(std.Json)
+pub struct Attachment { pub id: u64, pub filename: str, pub filesize: u64 = 0, pub content_url: str = "" }
+
+@derive(std.Json)
+pub struct Relation {
+    pub issue_id: u64
+    pub issue_to_id: u64
+    pub relation_type: str
+    pub delay: Option<i64>
+}
+
+@derive(std.Json)
+pub struct IssueDetails {
+    pub id: u64
+    pub project: Ref
+    pub tracker: Ref
+    pub status: Ref
+    pub priority: Ref
+    pub subject: str
+    pub description: Option<str>
+    pub author: Option<Ref>
+    pub assigned_to: Option<Ref>
+    pub category: Option<Ref>
+    pub fixed_version: Option<Ref>
+    pub start_date: Option<str>
+    pub due_date: Option<str>
+    pub done_ratio: Option<u64>
+    pub estimated_hours: Option<f64>
+    pub spent_hours: Option<f64>
+    pub created_on: Option<str>
+    pub updated_on: Option<str>
+    pub closed_on: Option<str>
+    pub custom_fields: Vec<CustomField> = []
+    pub parent: Option<IssueRef>
+    pub journals: Vec<Journal> = []
+    pub attachments: Vec<Attachment> = []
+    pub children: Vec<IssueRef> = []
+    pub relations: Vec<Relation> = []
+}
+
+@derive(std.Json)
+pub struct TimeEntry {
+    pub id: u64
+    pub project: Ref
+    pub issue: Option<IssueRef>
+    pub user: Ref
+    pub activity: Ref
+    pub hours: f64
+    pub comments: Option<str>
+    pub spent_on: str
+}
+
+@derive(std.Json)
+pub struct Membership { pub project: Ref }
+
+@derive(std.Json)
+pub struct User {
+    pub id: u64
+    pub login: str = ""
+    pub firstname: str = ""
+    pub lastname: str = ""
+    pub api_key: Option<str>
+    pub memberships: Vec<Membership> = []
+}
+
+/// A time entry to create or the new values of one that exists.
+@derive(std.Json)
+pub struct EntryDraft {
+    @std.Json(omit_empty: true)
+    pub issue_id: Option<u64>
+    pub spent_on: str
+    pub hours: f64
+    pub activity_id: u64
+    pub comments: str
+}
+
+/// A change of a task. What is not set stays as it is.
+@derive(std.Json, Copy)
+pub struct IssueChange {
+    @std.Json(omit_empty: true)
+    pub status_id: Option<u64>
+    @std.Json(omit_empty: true)
+    pub priority_id: Option<u64>
+}
+
+@derive(std.Json) pub struct UserBody { pub user: User }
+@derive(std.Json) pub struct IssueBody { pub issue: IssueDetails }
+@derive(std.Json) pub struct EntryBody { pub time_entry: TimeEntry }
+@derive(std.Json) pub struct EntryDraftBody { pub time_entry: EntryDraft }
+@derive(std.Json, Copy) pub struct IssueChangeBody { pub issue: IssueChange }
+@derive(std.Json) pub struct IssuesPage { pub issues: Vec<Issue>, pub total_count: u64 = 0 }
+@derive(std.Json) pub struct EntriesPage { pub time_entries: Vec<TimeEntry>, pub total_count: u64 = 0 }
+@derive(std.Json) pub struct StatusesBody { pub issue_statuses: Vec<Ref> }
+@derive(std.Json) pub struct PrioritiesBody { pub issue_priorities: Vec<Ref> }
+@derive(std.Json) pub struct TrackersBody { pub trackers: Vec<Ref> }
+@derive(std.Json) pub struct ActivitiesBody { pub time_entry_activities: Vec<Ref> }
+/// The reasons in a 422 answer.
+@derive(std.Json) pub struct Refusal { pub errors: Vec<str> = [] }

@@ -1,0 +1,120 @@
+/// How tasks and logged time are grouped and described on the screens.
+namespace gemiredmine.work
+
+pub struct PriorityGroup { pub priority: gemiredmine.redmine.Ref, pub tasks: Vec<gemiredmine.redmine.Issue> }
+
+/// Tasks that are due soonest first, tasks without a due date last. Equal days keep their order.
+pub fn sort_by_due(mut tasks: Vec<gemiredmine.redmine.Issue>) {
+    tasks.sort_by { a, b => (a.due_date ?? "9999-99-99").cmp(b.due_date ?? "9999-99-99") }
+}
+
+/// Groups in the order in which their first task appears, so a list sorted by priority gives the highest first.
+pub fn group_by_priority(tasks: [gemiredmine.redmine.Issue]) -> Vec<PriorityGroup> {
+    let groups: Vec<PriorityGroup> = []
+    for task in tasks {
+        let at = groups.find_index { g => g.priority.id == task.priority.id }
+        if at is .Some(i) {
+            groups[i].tasks.push(task.clone())
+        } else {
+            groups.push(PriorityGroup { priority: task.priority.clone(), tasks: [task.clone()] })
+        }
+    }
+    for g in mut groups { sort_by_due(mut g.tasks) }
+    groups
+}
+
+pub fn is_overdue(due: Option<str>, today: str) -> bool { due is .Some(day) && day != "" && day.cmp(today) is .Less }
+
+/// `today`, `tomorrow`, `2 days late` or the day itself.
+pub fn describe_due(due: str, today: std.time.Date) -> str {
+    let day = try { std.time.parse_date(due)? } catch { std.Malformed => return due.clone() }
+    let ahead = std.time.days_from_civil(day) - std.time.days_from_civil(today)
+    if ahead == 0 { return "today" }
+    if ahead == 1 { return "tomorrow" }
+    if ahead == -1 { return "1 day late" }
+    if ahead < 0 { return "${0 - ahead} days late" }
+    show_day(due)
+}
+
+pub fn sum_hours(entries: [gemiredmine.redmine.TimeEntry]) -> f64 {
+    let total: f64 = 0.0
+    for e in entries { total += e.hours }
+    total
+}
+
+/// `1 task`, `2 tasks`.
+pub fn count(n: u64, one: str, many: str) -> str { if n == 1 { "$n $one" } else { "$n $many" } }
+
+priv fn relation_label(kind: str) -> str {
+    match kind {
+        "relates" => "Related to", "duplicates" => "Duplicates", "duplicated" => "Duplicated by"
+        "blocks" => "Blocks", "blocked" => "Blocked by", "precedes" => "Precedes", "follows" => "Follows"
+        "copied_to" => "Copied to", "copied_from" => "Copied from", _ => kind.clone()
+    }
+}
+
+/// The relation as it reads from the task at its other end.
+priv fn inverse(kind: str) -> str {
+    match kind {
+        "duplicates" => "duplicated", "duplicated" => "duplicates", "blocks" => "blocked", "blocked" => "blocks"
+        "precedes" => "follows", "follows" => "precedes", "copied_to" => "copied_from", "copied_from" => "copied_to"
+        _ => kind.clone()
+    }
+}
+
+/// How a relation reads from the task that is shown, and which task is at its other end.
+pub fn describe_relation(r: gemiredmine.redmine.Relation, task: u64) -> (str, u64) {
+    if r.issue_id == task { (relation_label(r.relation_type), r.issue_to_id) }
+    else { (relation_label(inverse(r.relation_type)), r.issue_id) }
+}
+
+/// The names of the ids that the history of a task mentions.
+pub struct Names { pub statuses: Vec<gemiredmine.redmine.Ref> = [], pub priorities: Vec<gemiredmine.redmine.Ref> = [] }
+
+priv fn name_of(list: [gemiredmine.redmine.Ref], id: Option<str>) -> str {
+    let .Some(text) = id else { return "none" }
+    for r in list { if "${r.id}" == text { return r.name.clone() } }
+    if text == "" { "none" } else { "#$text" }
+}
+
+/// One change of the history as a line: `Status: New → In progress`.
+pub fn describe_change(c: gemiredmine.redmine.Change, names: Names, fields: [gemiredmine.redmine.CustomField]) -> str {
+    let before = c.old_value ?? "none"
+    let after = c.new_value ?? "none"
+    if c.property == "attachment" {
+        return if c.new_value is .Some(_) { "File added: $after" } else { "File removed: $before" }
+    }
+    if c.property == "relation" {
+        let label = relation_label(c.name)
+        return if c.new_value is .Some(_) { "Relation added: $label #$after" } else { "Relation removed: $label #$before" }
+    }
+    if c.property == "cf" {
+        for f in fields { if "${f.id}" == c.name { return "${f.name}: $before → $after" } }
+        return "Custom field: $before → $after"
+    }
+    match c.name {
+        "description" => "Description updated"
+        "status_id" => "Status: ${name_of(names.statuses, c.old_value)} → ${name_of(names.statuses, c.new_value)}"
+        "priority_id" => "Priority: ${name_of(names.priorities, c.old_value)} → ${name_of(names.priorities, c.new_value)}"
+        "tracker_id" => "Tracker changed"
+        "assigned_to_id" => "Assignee changed"
+        "category_id" => "Category changed"
+        "fixed_version_id" => "Target version changed"
+        "project_id" => "Project changed"
+        "subject" => "Subject: $before → $after"
+        "start_date" => "Start date: $before → $after"
+        "due_date" => "Due date: $before → $after"
+        "done_ratio" => "% Done: $before → $after"
+        "estimated_hours" => "Estimated time: $before → $after"
+        _ => "${c.name} changed"
+    }
+}
+
+/// The value of a custom field as text: a list is joined, a field with no value says nothing.
+pub fn field_text(value: std.json.Value) -> str {
+    match value {
+        std.json.Value.Null => ""
+        std.json.Value.Str { value: s } => s.clone()
+        other => std.json.encode(other)
+    }
+}

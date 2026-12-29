@@ -1,0 +1,547 @@
+/// The window: a row of screens with the project and the user next to it, and the open screen below.
+namespace gemiredmine.app
+
+pub fn draw(st: State, mut v: ui.View<Msg>) {
+    let l = look(mut v)
+    let ground = v.style(ui.Style { bg: .Some(rgb(GROUND)) })
+    v.col("window", ui.Box { h: .Fill, style: ground }) { mut v =>
+        header(st, mut v, l)
+        v.rect("line", ui.Box { h: .Fixed(1.0), style: v.style(ui.Style { bg: .Some(rgb(LINE)) }) })
+        v.scroll("page", ui.Box { h: .Fill }) { mut v =>
+            v.col("body", ui.Box { pad: ui.Insets.all(24.0), gap: 16.0 }) { mut v => page(st, mut v, l) }
+        }
+    }
+    v.key(.Escape, ui.Mods {}, .Toggle(.Closed))
+}
+
+priv fn header(st: State, mut v: ui.View<Msg>, l: Look) {
+    let bar = v.style(ui.Style { bg: .Some(rgb(PAPER)), pad: ui.Insets.xy(16.0, 8.0) })
+    v.row("bar", ui.Box { style: bar, align: .Center, gap: 4.0 }) { mut v =>
+        let screens: [(str, Screen); 5] = [
+            ("Dashboard", .Dashboard), ("Calendar", .Calendar), ("To-do", .Todo), ("Settings", .Settings), ("About", .About)
+        ]
+        for i in 0..5u64 {
+            let (name, screen) = screens[i]
+            push(mut v, name, name, if st.screen == screen { l.tab_on } else { l.tab }, .Show(screen))
+        }
+        v.space()
+        if st.signed_in() && !st.projects.is_empty() {
+            let names: Vec<str> = ["All projects"]
+            for p in st.projects { names.push(p.name.clone()) }
+            let now = if st.project is .None { "All projects" } else { st.project_name() }
+            let ids = [p.id for p in st.projects]
+            choice(mut v, l, "project", now, names, st.menu is .Project, 170.0, .Toggle(.Project)) { i =>
+                Msg.PickProject(if i == 0 { .None } else { .Some(ids[i - 1]) })
+            }
+        }
+        if st.server() is .Some(s) {
+            v.col("user", ui.Box { w: .Fixed(190.0), h: .Fixed(CONTROL_H), gap: 4.0 }) { mut v =>
+                let who = if s.key == "" { "Not signed in" } else if s.person == "" { s.login.clone() } else { s.person.clone() }
+                v.button_box("open", "$who  ▾", .Fill, .Hug, l.plain, .Toggle(.User))
+                if st.menu is .User { user_menu(st, mut v, l, s) }
+            }
+        }
+    }
+}
+
+priv fn user_menu(st: State, mut v: ui.View<Msg>, l: Look, s: Server) {
+    v.col("menu", ui.Box { style: l.menu, w: .Fixed(190.0), gap: 6.0 }) { mut v =>
+        v.text("name", s.name, l.strong)
+        para(mut v, "url", s.url, l.small)
+        if s.key == "" { v.text("state", "Not signed in", l.warn) } else { v.text("state", "Signed in as ${s.login}", l.ok) }
+        for i in 0..st.servers.len() {
+            let other: view Server = st.servers[i]
+            if other.id == s.id { continue }
+            v.row_ix(i, ui.Box {}) { mut v =>
+                v.button_box("switch", "Switch to ${other.name}", .Fill, .Hug, l.tab, .PickServer(other.id))
+            }
+        }
+        v.button_box("manage", "Manage servers…", .Fill, .Hug, l.tab, .Show(.Settings))
+        if s.key != "" { v.button_box("out", "Sign out", .Fill, .Hug, l.tab, .SignOut) }
+    }
+}
+
+priv fn page(st: State, mut v: ui.View<Msg>, l: Look) {
+    match st.screen {
+        .Settings => settings(st, mut v, l)
+        .About => about(mut v, l)
+        _ => {
+            let .Some(s) = st.server() else { add_server_form(st, mut v, l); return }
+            if s.key == "" { sign_in_form(st, mut v, l, s); return }
+            match st.screen {
+                .Calendar => calendar(st, mut v, l)
+                .Todo => todo(st, mut v, l)
+                .Task(id) => task_page(st, mut v, l, id)
+                .Entry(id) => entry_page(st, mut v, l, id)
+                _ => dashboard(st, mut v, l, s)
+            }
+        }
+    }
+}
+
+priv fn problem(mut v: ui.View<Msg>, l: Look, text: str) {
+    if text == "" { return }
+    v.row("problem", ui.Box { style: l.alert }) { mut v => para(mut v, "text", text, l.bad) }
+}
+
+priv fn credentials(st: State, mut v: ui.View<Msg>, l: Look) {
+    labelled(mut v, l, .Login, "Username", st.login, .Fill)
+    labelled_secret(mut v, l, "Password", st.password, { move c => Msg.Password(move c) })
+    v.text("or", "or", l.small)
+    labelled_secret(mut v, l, "API key", st.token, { move c => Msg.Token(move c) })
+    para(mut v, "kept", "The password is used once to fetch an API key. Neither is stored, so you sign in at every start.", l.small)
+}
+
+priv fn add_server_form(st: State, mut v: ui.View<Msg>, l: Look) {
+    v.col("add", ui.Box { style: l.card, max_w: 460.0, gap: 12.0, pad: ui.Insets.all(24.0) }) { mut v =>
+        v.text("title", "Add a Redmine server", l.title)
+        v.describe_heading()
+        labelled(mut v, l, .Name, "Server name", st.name, .Fill)
+        labelled(mut v, l, .Url, "URL", st.url, .Fill)
+        credentials(st, mut v, l)
+        problem(mut v, l, st.problem)
+        push(mut v, "submit", "Add server", l.primary, .AddServer)
+    }
+    v.key(.Enter, ui.Mods {}, .AddServer)
+}
+
+priv fn sign_in_form(st: State, mut v: ui.View<Msg>, l: Look, s: Server) {
+    v.col("signin", ui.Box { style: l.card, max_w: 460.0, gap: 12.0, pad: ui.Insets.all(24.0) }) { mut v =>
+        para(mut v, "title", "Sign in to ${s.name}", l.title)
+        v.describe_heading()
+        credentials(st, mut v, l)
+        problem(mut v, l, st.problem)
+        push_unless(mut v, st.busy, "submit", if st.busy { "Signing in…" } else { "Sign in" }, l, l.primary, .SignIn)
+    }
+    if !st.busy { v.key(.Enter, ui.Mods {}, .SignIn) }
+}
+
+priv fn scope_text(st: State) -> str { if st.project is .Some(_) { " in ${st.project_name()}" } else { "" } }
+
+priv fn dashboard(st: State, mut v: ui.View<Msg>, l: Look, s: Server) {
+    heading_and_refresh(mut v, l, "Dashboard", "Your work on ${s.name}${scope_text(st)} at a glance.", st.tasks.loading || st.overview.loading)
+    let wide = v.vp().w >= NARROW
+    if wide {
+        v.row("cards", ui.Box { gap: 16.0, align: .Start }) { mut v =>
+            month_card(st, mut v, l)
+            tasks_card(st, mut v, l)
+        }
+    } else {
+        v.col("cards", ui.Box { gap: 16.0 }) { mut v =>
+            month_card(st, mut v, l)
+            tasks_card(st, mut v, l)
+        }
+    }
+}
+
+/// Darker cells for days with more time logged.
+priv fn shade(hours: f64) -> (u32, u32) {
+    if hours <= 0.0 { (GROUND, 0x374151) } else if hours < 2.0 { (0xdbeafe, 0x1e3a8a) } else if hours < 4.0 { (0xbfdbfe, 0x1e3a8a) }
+    else if hours < 6.0 { (0x93c5fd, 0x172554) } else { (BLUE, PAPER) }
+}
+
+priv fn hours_on(entries: [gemiredmine.redmine.TimeEntry], day: str) -> f64 {
+    let total: f64 = 0.0
+    for e in entries { if e.spent_on == day { total += e.hours } }
+    total
+}
+
+priv fn month_card(st: State, mut v: ui.View<Msg>, l: Look) {
+    v.col("month", ui.Box { style: l.card, gap: 10.0, pad: ui.Insets.all(16.0) }) { mut v =>
+        let month = gemiredmine.work.Month.of(st.today)
+        v.text("title", "Calendar", l.heading)
+        if st.overview.problem != "" { problem(mut v, l, "Could not load the calendar: ${st.overview.problem}") }
+        let .Some(data) = st.overview.data else {
+            v.text("wait", "Loading ${month.title()}…", l.soft)
+            return
+        }
+        let logged = gemiredmine.work.show_hours(gemiredmine.work.sum_hours(data.entries))
+        let due = gemiredmine.work.count(data.tasks.len(), "open task", "open tasks")
+        para(mut v, "summary", "$logged logged and $due due in ${month.title()}${scope_text(st)}.", l.soft)
+        let grid = month.grid(st.today)
+        for week in 0..grid.len() / 7 {
+            v.row_ix(week, ui.Box { gap: 4.0 }) { mut v =>
+                for i in 0..7u64 {
+                    let day = grid[week * 7 + i]
+                    let key = gemiredmine.work.day_key(day.date)
+                    let (bg, fg): (u32, u32) = if day.in_month { shade(hours_on(data.entries, key)) } else { (PAPER, 0xd1d5db) }
+                    let cell = v.style(ui.Style {
+                        font: ui.Font.aligned(12.0, ui.FACE_REGULAR, .Center), color: .Some(rgb(fg)), bg: .Some(rgb(bg)), radius: 4.0
+                        border_w: if day.is_today { 2.0 } else { 0.0 }, border: .Some(rgb(BLUE)), pad: ui.Insets.xy(2.0, 5.0)
+                    })
+                    let marked = day.in_month && data.tasks.any({ t => t.due_date is .Some(d) && d == key })
+                    v.col_ix(i, ui.Box { style: cell }) { mut v => 
+                        para(mut v, "day", if marked { "${day.date.day.to_u64()} •" } else { "${day.date.day.to_u64()}" }, cell_text(mut v, fg))
+                    }
+                }
+            }
+        }
+        v.text("legend", "Darker: more time logged.   •: a task is due.", l.small)
+        push(mut v, "open", "Open calendar", l.plain, .Show(.Calendar))
+    }
+}
+
+priv fn cell_text(mut v: ui.View<Msg>, color: u32) -> ui.StyleId {
+    v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_REGULAR, .Center), color: .Some(rgb(color)) })
+}
+
+priv fn tasks_card(st: State, mut v: ui.View<Msg>, l: Look) {
+    v.col("tasks", ui.Box { style: l.card, gap: 10.0, pad: ui.Insets.all(16.0) }) { mut v =>
+        v.text("title", "To-do", l.heading)
+        if st.tasks.problem != "" { problem(mut v, l, "Could not load your tasks: ${st.tasks.problem}") }
+        let .Some(tasks) = st.tasks.data else { v.text("wait", "Loading your tasks…", l.soft); return }
+        let n = gemiredmine.work.count(tasks.len(), "open task", "open tasks")
+        para(mut v, "summary", if tasks.is_empty() { "Nothing is assigned to you${scope_text(st)} right now." } else { "$n assigned to you${scope_text(st)}." }, l.soft)
+        let groups = gemiredmine.work.group_by_priority(tasks)
+        let counts = ""
+        for g in groups {
+            if counts != "" { counts.push("   ") }
+            counts.push("${g.priority.name}: ${g.tasks.len()}")
+        }
+        para(mut v, "groups", counts, l.small)
+        let left: u64 = 3
+        for g in groups {
+            for t in g.tasks {
+                if left == 0 { break }
+                left -= 1
+                v.col_ix(t.id, ui.Box { gap: 2.0 }) { mut v =>
+                    v.button_box("open", "#${t.id} ${t.subject}", .Fill, .Hug, l.link, .Show(.Task(t.id)))
+                    due_line(st, mut v, l, t)
+                }
+            }
+        }
+        push(mut v, "all", "Open to-do list", l.plain, .Show(.Todo))
+    }
+}
+
+priv fn due_line(st: State, mut v: ui.View<Msg>, l: Look, t: gemiredmine.redmine.Issue) {
+    let late = gemiredmine.work.is_overdue(t.due_date, gemiredmine.work.day_key(st.today))
+    let text = if t.due_date is .Some(d) { "${t.priority.name} · due ${gemiredmine.work.show_day(d)}" } else { t.priority.name.clone() }
+    v.text("due", text, if late { l.late } else { l.small })
+}
+
+priv fn todo(st: State, mut v: ui.View<Msg>, l: Look) {
+    let summary = if st.tasks.data is .Some(tasks) {
+        "${gemiredmine.work.count(tasks.len(), "open task", "open tasks")} assigned to you${scope_text(st)}, by priority."
+    } else if st.tasks.loading { "Loading…" } else { "" }
+    heading_and_refresh(mut v, l, "To-do", summary, st.tasks.loading)
+    if st.tasks.problem != "" { problem(mut v, l, "Could not load your tasks: ${st.tasks.problem}") }
+    let .Some(tasks) = st.tasks.data else { return }
+    let today = gemiredmine.work.day_key(st.today)
+    for g in gemiredmine.work.group_by_priority(tasks) {
+        v.col_at("group", g.priority.id, ui.Box { style: l.card }) { mut v =>
+            v.row("head", ui.Box { style: l.band, justify: .SpaceBetween }) { mut v =>
+                v.text("name", g.priority.name, l.heading)
+                v.space()
+                v.text("count", gemiredmine.work.count(g.tasks.len(), "task", "tasks"), l.small)
+            }
+            for t in g.tasks {
+                v.row_ix(t.id, ui.Box { style: l.row, gap: 16.0 }) { mut v =>
+                    v.col("what", ui.Box { gap: 2.0 }) { mut v =>
+                        v.button_box("open", "#${t.id} ${t.subject}", .Fill, .Hug, l.link, .Show(.Task(t.id)))
+                        v.text("where", "${t.project.name} · ${t.tracker.name} · ${t.status.name}", l.small)
+                    }
+                    v.col("when", ui.Box { w: .Hug, gap: 2.0, align: .End }) { mut v =>
+                        if t.due_date is .Some(d) {
+                            let late = gemiredmine.work.is_overdue(t.due_date, today)
+                            let day = gemiredmine.work.show_day(d)
+                            v.text("due", if late { "Due $day (overdue)" } else { "Due $day" }, if late { l.late } else { l.soft })
+                        } else {
+                            v.text("due", "No due date", l.small)
+                        }
+                        if t.done_ratio is .Some(done) && done > 0 { v.text("done", "$done% done", l.small) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+const MOST_IN_A_DAY: u64 = 3
+
+priv fn calendar(st: State, mut v: ui.View<Msg>, l: Look) {
+    v.row("head", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+        push(mut v, "before", "‹", l.plain, .ShiftMonth(-1))
+        v.text_box("month", st.month.title(), .Fixed(180.0), .Hug, v.style(ui.Style {
+            font: ui.Font.aligned(18.0, ui.FACE_SEMIBOLD, .Center), color: .Some(rgb(INK))
+        }))
+        push(mut v, "after", "›", l.plain, .ShiftMonth(1))
+        push(mut v, "today", "Today", l.plain, .ThisMonth)
+        v.space()
+        push(mut v, "logs", "Logs", if st.kind is .Logs { l.primary } else { l.plain }, .Kind(.Logs))
+        push(mut v, "tasks", "Tasks", if st.kind is .Tasks { l.primary } else { l.plain }, .Kind(.Tasks))
+    }
+    if st.calendar.problem != "" { problem(mut v, l, "Could not load the month: ${st.calendar.problem}") }
+    let empty = MonthData { month: st.month, entries: [], tasks: [] }
+    let data = if st.calendar.data is .Some(d) && d.month == st.month { d.clone() } else { move empty }
+    let summary = if st.calendar.loading { "Loading…" } else if st.kind is .Logs {
+        let across = gemiredmine.work.count(data.entries.len(), "entry", "entries")
+        "${gemiredmine.work.show_hours(gemiredmine.work.sum_hours(data.entries))} logged across $across this month${scope_text(st)}."
+    } else {
+        "${gemiredmine.work.count(data.tasks.len(), "open task", "open tasks")} due this month${scope_text(st)}."
+    }
+    v.text("summary", summary, l.soft)
+    v.col("grid", ui.Box { style: l.card }) { mut v =>
+        v.row("days", ui.Box { style: l.band, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+            for i in 0..7u64 { v.row_ix(i, ui.Box { pad: ui.Insets.xy(6.0, 0.0) }) { mut v => v.text("day", gemiredmine.work.WEEKDAYS[i], l.small) } }
+        }
+        let grid = st.month.grid(st.today)
+        for week in 0..grid.len() / 7 {
+            v.row_ix(week, ui.Box { h: .Fixed(104.0) }) { mut v =>
+                for i in 0..7u64 { day_cell(st, mut v, l, i, grid[week * 7 + i], data) }
+            }
+        }
+    }
+}
+
+priv fn day_cell(st: State, mut v: ui.View<Msg>, l: Look, i: u64, day: gemiredmine.work.GridDay, data: MonthData) {
+    let key = gemiredmine.work.day_key(day.date)
+    let cell = v.style(ui.Style {
+        bg: .Some(rgb(if day.in_month { PAPER } else { GROUND })), border_w: if day.is_today { 2.0 } else { 1.0 }
+        border: .Some(rgb(if day.is_today { BLUE } else { 0xf3f4f6 })), pad: ui.Insets.all(6.0), clip_children: true
+    })
+    v.col_ix(i, ui.Box { style: cell, h: .Fill, gap: 2.0 }) { mut v =>
+        v.text("day", "${day.date.day.to_u64()}", if day.in_month { l.strong } else { l.small })
+        let shown: u64 = 0
+        let all: u64 = 0
+        if st.kind is .Logs {
+            let hours = hours_on(data.entries, key)
+            if hours > 0.0 { v.text("hours", gemiredmine.work.show_hours(hours), l.strong) }
+            for e in data.entries {
+                if e.spent_on != key { continue }
+                all += 1
+                if shown == MOST_IN_A_DAY { continue }
+                shown += 1
+                let what = if e.issue is .Some(issue) { "#${issue.id}" } else { e.project.name.clone() }
+                v.row_ix(e.id, ui.Box {}) { mut v =>
+                    v.button_box("open", "$what · ${gemiredmine.work.show_hours(e.hours)}", .Fill, .Fixed(16.0), l.cell_link, .Show(.Entry(e.id)))
+                }
+            }
+        } else {
+            for t in data.tasks {
+                if !(t.due_date is .Some(d) && d == key) { continue }
+                all += 1
+                if shown == MOST_IN_A_DAY { continue }
+                shown += 1
+                v.row_ix(t.id, ui.Box {}) { mut v =>
+                    v.button_box("open", "#${t.id} ${t.subject}", .Fill, .Fixed(16.0), l.cell_link, .Show(.Task(t.id)))
+                }
+            }
+        }
+        if all > shown { v.text("more", "+${all - shown} more", l.small) }
+    }
+}
+
+priv fn section(mut v: ui.View<Msg>, l: Look, title: str, body: |mut ui.View<Msg>| -> ()) {
+    v.col(title, ui.Box { gap: 6.0 }) { mut v =>
+        v.text("title", title, l.heading)
+        v.describe_heading()
+        body(mut v)
+    }
+}
+
+priv fn fact(mut v: ui.View<Msg>, l: Look, label: str, value: str) {
+    if value == "" { return }
+    v.row(label, ui.Box { gap: 8.0 }) { mut v =>
+        v.text_box("label", label, .Fixed(130.0), .Hug, l.small)
+        para(mut v, "value", value, l.soft)
+    }
+}
+
+priv fn name_or_nothing(r: Option<gemiredmine.redmine.Ref>) -> str { if r is .Some(x) { x.name.clone() } else { "" } }
+priv fn day_or_nothing(d: Option<str>) -> str { if d is .Some(x) { gemiredmine.work.show_day(x) } else { "" } }
+priv fn due_or_nothing(d: Option<str>, today: std.time.Date) -> str {
+    if d is .Some(x) { gemiredmine.work.describe_due(x, today) } else { "no date" }
+}
+priv fn time_or_nothing(d: Option<str>, zone: i64) -> str { if d is .Some(x) { gemiredmine.work.show_time(x, zone) } else { "" } }
+
+/// The fields that log time. The same ones change an entry.
+priv fn entry_fields(st: State, mut v: ui.View<Msg>, l: Look) {
+    v.row("fields", ui.Box { gap: 12.0, align: .Start }) { mut v =>
+        labelled(mut v, l, .Hours, "Time (1.5 or 1:30)", st.form.hours, .Fixed(130.0))
+        labelled(mut v, l, .Day, "Date (YYYY-MM-DD)", st.form.day, .Fixed(140.0))
+        v.col("activity", ui.Box { w: .Fixed(170.0), gap: 4.0 }) { mut v =>
+            v.text("name", "Activity", l.small)
+            let names = [a.name.clone() for a in st.lists.activities]
+            let now = "Choose…"
+            for a in st.lists.activities { if st.form.activity == .Some(a.id) { now = a.name.clone() } }
+            choice(mut v, l, "pick", now, names, st.menu is .Activity, 170.0, .Toggle(.Activity)) { i => Msg.PickActivity(i) }
+        }
+        labelled(mut v, l, .Comment, "Comment", st.form.comment, .Fill)
+    }
+}
+
+priv fn task_page(st: State, mut v: ui.View<Msg>, l: Look, id: u64) {
+    push(mut v, "back", "‹ Back", l.plain, .Back)
+    if st.task.problem != "" { problem(mut v, l, "Could not load task #$id: ${st.task.problem}") }
+    let .Some(data) = st.task.data else {
+        if st.task.loading { v.text("wait", "Loading task #$id…", l.soft) }
+        return
+    }
+    let t: view gemiredmine.redmine.IssueDetails = data.task
+    v.row("top", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+        para(mut v, "where", "${t.project.name} · ${t.tracker.name} #$id", l.soft)
+        push(mut v, "open", "Open in Redmine", l.plain, .OpenInRedmine("/issues/$id"))
+    }
+    para(mut v, "subject", t.subject, l.title)
+    v.describe_heading()
+    v.row("pills", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        let statuses = [s.name.clone() for s in st.lists.statuses]
+        choice(mut v, l, "status", "Status: ${t.status.name}", statuses, st.menu is .Status, 190.0, .Toggle(.Status)) { i => Msg.PickStatus(i) }
+        let priorities = [p.name.clone() for p in st.lists.priorities]
+        choice(mut v, l, "priority", "Priority: ${t.priority.name}", priorities, st.menu is .Priority, 190.0, .Toggle(.Priority)) { i => Msg.PickPriority(i) }
+        let late = gemiredmine.work.is_overdue(t.due_date, gemiredmine.work.day_key(st.today)) && t.closed_on is .None
+        let due = due_or_nothing(t.due_date, st.today)
+        v.text("due", "Due: $due", if late { l.late } else { l.soft })
+    }
+    problem(mut v, l, st.problem)
+    if st.note != "" { v.text("note", st.note, l.ok) }
+    v.col("log", ui.Box { style: l.card, gap: 10.0, pad: ui.Insets.all(14.0) }) { mut v =>
+        let spent = gemiredmine.work.show_clock(t.spent_hours ?? 0.0)
+        let of = if t.estimated_hours is .Some(h) { " of ${gemiredmine.work.show_clock(h)}" } else { "" }
+        v.text("title", "Log time · $spent$of spent", l.heading)
+        entry_fields(st, mut v, l)
+        push_unless(mut v, st.busy || st.lists.activities.is_empty(), "save", if st.busy { "Saving…" } else { "Log time" }, l, l.primary, .SaveLog)
+    }
+    section(mut v, l, "Description") { mut v =>
+        let text = if t.description is .Some(d) { d.trim() } else { "" }
+        // Shown as it was typed. Redmine's markup is not rendered.
+        let n: u64 = 0
+        for line in text.lines() {
+            v.row_ix(n, ui.Box { min_h: 10.0 }) { mut v => para(mut v, "line", line, l.body) }
+            n += 1
+        }
+        if text == "" { v.text("none", "There is no description.", l.soft) }
+    }
+    if !t.children.is_empty() || !t.relations.is_empty() || t.parent is .Some(_) {
+        section(mut v, l, "Related tasks") { mut v =>
+            if t.parent is .Some(p) { related(mut v, l, 0, "Parent task", p.id) }
+            for c in t.children { related(mut v, l, c.id, "Subtask", c.id) }
+            for r in t.relations {
+                let (label, other) = gemiredmine.work.describe_relation(r, id)
+                related(mut v, l, 1_000_000_000 + other, label, other)
+            }
+        }
+    }
+    if !t.attachments.is_empty() {
+        section(mut v, l, "Files") { mut v =>
+            for a in t.attachments {
+                v.row_ix(a.id, ui.Box {}) { mut v =>
+                    v.button_box("open", "${a.filename} (${(a.filesize + 1023) / 1024} KB)", .Hug, .Hug, l.link, .OpenInRedmine("/attachments/${a.id}"))
+                }
+            }
+        }
+    }
+    section(mut v, l, "History") { mut v =>
+        let names = gemiredmine.work.Names { statuses: st.lists.statuses.clone(), priorities: st.lists.priorities.clone() }
+        let any = false
+        for j in t.journals {
+            let notes = if j.notes is .Some(n) { n.trim() } else { "" }
+            if notes == "" && j.details.is_empty() { continue }
+            any = true
+            v.col_ix(j.id, ui.Box { style: l.card, gap: 4.0, pad: ui.Insets.all(10.0) }) { mut v =>
+                v.text("who", "${j.user.name}, ${gemiredmine.work.show_time(j.created_on, st.zone_seconds)}", l.small)
+                for i in 0..j.details.len() {
+                    v.row_ix(i, ui.Box {}) { mut v => para(mut v, "change", gemiredmine.work.describe_change(j.details[i], names, t.custom_fields), l.soft) }
+                }
+                if notes != "" { para(mut v, "notes", notes, l.body) }
+            }
+        }
+        if !any { v.text("none", "Nothing has happened yet.", l.soft) }
+    }
+    section(mut v, l, "Time logged") { mut v =>
+        for e in data.entries {
+            v.row_ix(e.id, ui.Box { gap: 8.0 }) { mut v =>
+                let comment = if e.comments is .Some(c) { c.clone() } else { "" }
+                let text = "${gemiredmine.work.show_day(e.spent_on)} · ${gemiredmine.work.show_hours(e.hours)} · ${e.user.name} · ${e.activity.name}  $comment"
+                v.button_box("open", text, .Fill, .Hug, l.link, .Show(.Entry(e.id)))
+            }
+        }
+        if data.entries.is_empty() { v.text("none", "No time is logged on this task.", l.soft) }
+    }
+    section(mut v, l, "More about this task") { mut v =>
+        fact(mut v, l, "Author", name_or_nothing(t.author))
+        fact(mut v, l, "Assignee", name_or_nothing(t.assigned_to))
+        fact(mut v, l, "Category", name_or_nothing(t.category))
+        fact(mut v, l, "Target version", name_or_nothing(t.fixed_version))
+        fact(mut v, l, "Start date", day_or_nothing(t.start_date))
+        fact(mut v, l, "Created", time_or_nothing(t.created_on, st.zone_seconds))
+        fact(mut v, l, "Updated", time_or_nothing(t.updated_on, st.zone_seconds))
+        fact(mut v, l, "Closed", time_or_nothing(t.closed_on, st.zone_seconds))
+        for f in t.custom_fields { fact(mut v, l, f.name, gemiredmine.work.field_text(f.value)) }
+        fact(mut v, l, "Done", "${t.done_ratio ?? 0}%")
+    }
+}
+
+priv fn related(mut v: ui.View<Msg>, l: Look, key: u64, label: str, id: u64) {
+    v.row_ix(key, ui.Box { gap: 8.0 }) { mut v =>
+        v.text_box("label", label, .Fixed(130.0), .Hug, l.small)
+        v.button_box("open", "#$id", .Hug, .Hug, l.link, .Show(.Task(id)))
+    }
+}
+
+priv fn entry_page(st: State, mut v: ui.View<Msg>, l: Look, id: u64) {
+    push(mut v, "back", "‹ Back", l.plain, .Back)
+    if st.entry.problem != "" { problem(mut v, l, "Could not load log entry #$id: ${st.entry.problem}") }
+    let .Some(e) = st.entry.data else {
+        if st.entry.loading { v.text("wait", "Loading log entry #$id…", l.soft) }
+        return
+    }
+    v.row("top", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+        para(mut v, "title", "Log entry #$id", l.title)
+        push(mut v, "open", "Open in Redmine", l.plain, .OpenInRedmine("/time_entries/$id/edit"))
+        if !st.editing { push(mut v, "edit", "Edit", l.plain, .EditEntry) }
+    }
+    problem(mut v, l, st.problem)
+    if st.note != "" { v.text("note", st.note, l.ok) }
+    if st.editing {
+        v.col("form", ui.Box { style: l.card, gap: 10.0, pad: ui.Insets.all(14.0) }) { mut v =>
+            entry_fields(st, mut v, l)
+            v.row("buttons", ui.Box { gap: 8.0 }) { mut v =>
+                push_unless(mut v, st.busy, "save", if st.busy { "Saving…" } else { "Save" }, l, l.primary, .SaveLog)
+                push(mut v, "cancel", "Cancel", l.plain, .CancelEdit)
+                v.space()
+                if st.deleting { push_unless(mut v, st.busy, "sure", "Delete for good", l, l.danger, .DeleteEntry) }
+                else { push(mut v, "delete", "Delete", l.danger, .AskDelete) }
+            }
+        }
+    }
+    v.col("facts", ui.Box { style: l.card, gap: 6.0, pad: ui.Insets.all(14.0) }) { mut v =>
+        fact(mut v, l, "Date", gemiredmine.work.show_day(e.spent_on))
+        fact(mut v, l, "Time", gemiredmine.work.show_hours(e.hours))
+        fact(mut v, l, "User", e.user.name)
+        fact(mut v, l, "Activity", e.activity.name)
+        fact(mut v, l, "Project", e.project.name)
+        if e.issue is .Some(issue) { related(mut v, l, 0, "Task", issue.id) }
+        else { fact(mut v, l, "Task", "Logged on the project, not on a task") }
+        let comment = if e.comments is .Some(c) { c.trim() } else { "" }
+        fact(mut v, l, "Comment", if comment == "" { "There is no comment." } else { move comment })
+    }
+}
+
+priv fn settings(st: State, mut v: ui.View<Msg>, l: Look) {
+    v.text("title", "Settings", l.title)
+    v.describe_heading()
+    section(mut v, l, "Servers") { mut v =>
+        for i in 0..st.servers.len() {
+            let s: view Server = st.servers[i]
+            v.row_ix(s.id, ui.Box { style: l.card, gap: 8.0, align: .Center, pad: ui.Insets.all(12.0) }) { mut v =>
+                v.col("what", ui.Box { gap: 2.0 }) { mut v =>
+                    v.text("name", if s.id == st.active { "${s.name} (in use)" } else { s.name.clone() }, l.strong)
+                    para(mut v, "url", s.url, l.small)
+                }
+                if s.id != st.active { push(mut v, "use", "Use", l.plain, .PickServer(s.id)) }
+                push(mut v, "remove", "Remove", l.danger, .RemoveServer(s.id))
+            }
+        }
+        if st.servers.is_empty() { v.text("none", "There are no servers yet.", l.soft) }
+    }
+    add_server_form(st, mut v, l)
+}
+
+priv fn about(mut v: ui.View<Msg>, l: Look) {
+    v.text("title", "Gemiredmine", l.title)
+    v.describe_heading()
+    para(mut v, "what", "A Redmine client. This is the experimental version written in Blood, kept on a branch of its own to compare it with the app.", l.body)
+    para(mut v, "warning", "Blood's TLS has had no security audit. Do not use this version with a real Redmine account.", l.warn)
+}

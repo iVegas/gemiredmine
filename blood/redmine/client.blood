@@ -1,0 +1,231 @@
+/// The Redmine REST API over `http.Client`. What it does matches `src/core/redmine/client.ts` of the current app.
+namespace gemiredmine.redmine
+
+/// Redmine caps list endpoints at 100 items per page; the page cap keeps a runaway total from looping forever.
+const PAGE_SIZE: u64 = 100
+const MAX_PAGES: u64 = 10
+const TIMEOUT_MS: u64 = 30_000
+
+/// How to reach a server: its address, and an API key, or a user name and password for the one request that asks for the key.
+pub struct Access { pub base_url: str, pub api_key: str = "", pub login: str = "", pub password: str = "" }
+
+/// Why a request failed, in words for the user. `status` is 0 when no answer came.
+pub struct ApiError { pub status: u16, pub message: str }
+
+/// An address without the slashes at its end, refused unless it is a web address.
+pub fn server_url(text: str) -> str fails { ApiError } {
+    let url = text.trim().trim_matches("/")
+    let known = url.starts_with("http://") || url.starts_with("https://")
+    if !known { fail ApiError { status: 0, message: "Server URL must start with http:// or https://." } }
+    let parsed = try std.url.parse(url)
+    if parsed.is_err() { fail ApiError { status: 0, message: "Server URL is not valid." } }
+    url
+}
+
+priv fn authorize(move req: http.ClientRequest, access: Access) -> http.ClientRequest fails { http.InvalidHeader } {
+    if access.api_key != "" { return req.with_header("X-Redmine-API-Key", access.api_key)? }
+    let pair = std.enc.base64_str(std.bytes.of_str("${access.login}:${access.password}"), .Standard)
+    req.with_header("Authorization", "Basic $pair")?
+}
+
+/// Where a redirect goes, in words. The API key is never sent on to another address.
+pub fn redirect_message(location: Option<str>, request_url: str, path: str) -> str {
+    let .Some(header) = location else {
+        return "The server redirected the request without saying where. Check the server URL."
+    }
+    let target = try { std.url.resolve(request_url, header)?.href() } catch { std.Malformed => header.clone() }
+    let cut = target.find("?") ?? target.len()
+    let address: view str = target[0..cut]
+    if address.ends_with(path) {
+        let base: view str = address[0..address.len() - path.len()]
+        return "The server moved to $base. Use that address as the server URL."
+    }
+    let from = target.find("://") ?? 0
+    let host_end = target.find_from("/", from + 3) ?? target.len()
+    let origin: view str = target[0..host_end]
+    "The server redirected to $origin instead of answering. Check the server URL, and any proxy or login gateway in front of it."
+}
+
+/// The reasons in a 422 answer as sentences, or an empty text when there are none.
+pub fn refusal_text(body: str) -> str {
+    let refusal = std.json.decode<Refusal>(body) ?? Refusal {}
+    let out = ""
+    for reason in refusal.errors {
+        if reason.trim_view().is_empty() { continue }
+        if out != "" { out.push(" ") }
+        out.push(reason)
+        if !(reason.ends_with(".") || reason.ends_with("!") || reason.ends_with("?")) { out.push(".") }
+    }
+    out
+}
+
+priv fn send(access: Access, method: http.Method, path: str, query: str, body: str) -> str needs { http.Client } fails { ApiError } {
+    let url = if query == "" { "${access.base_url}$path" } else { "${access.base_url}$path?$query" }
+    let made = http.ClientRequest.new(method, url).with_timeout(http.ClientTimeout {
+        headers_ms: TIMEOUT_MS, total_ms: TIMEOUT_MS
+    })
+    let plain = if body == "" { move made } else { made.with_json_body(body) }
+    let req = try { authorize(move plain, access)? } catch {
+        _ => fail ApiError { status: 0, message: "The API key has characters that cannot be sent." }
+    }
+    let answer = try { http.Client.execute(req)? } catch {
+        // A transport error can name the address, never the key, which is only in a header.
+        e => fail ApiError { status: 0, message: transport_message(e) }
+    }
+    let text = std.text.from_utf8_lossy(answer.body)
+    if answer.is_ok() { return text }
+    let status = answer.status
+    if status == 301 || status == 302 || status == 303 || status == 307 || status == 308 {
+        fail ApiError { status, message: redirect_message(answer.header("Location"), url, path) }
+    }
+    if status == 422 {
+        let reasons = refusal_text(text)
+        if reasons != "" { fail ApiError { status, message: reasons } }
+    }
+    if status == 401 { fail ApiError { status, message: "The server did not accept the sign-in. Sign in again." } }
+    fail ApiError { status, message: "Redmine API request failed: $status" }
+}
+
+priv fn transport_message(e: http.ClientError) -> str {
+    match e {
+        http.ClientError.Request { kind, .. } => match kind {
+            http.RequestError.Timeout { phase: _ } => "The server did not answer within ${TIMEOUT_MS / 1000} seconds."
+            http.RequestError.Dns { host, .. } => "The address $host cannot be found."
+            http.RequestError.Connect { detail: _ } => "Cannot connect to the server."
+            http.RequestError.Tls { detail, .. } => "The secure connection failed: $detail"
+            _ => e.describe()
+        }
+        http.ClientError.Response { .. } => e.describe()
+    }
+}
+
+priv fn read<T: std.Json>(text: str) -> T fails { ApiError } {
+    try { std.json.decode<T>(text)? } catch {
+        std.json.Bad => fail ApiError { status: 200, message: "The server sent an answer that is not from Redmine." }
+    }
+}
+
+priv fn get<T: std.Json>(access: Access, path: str, query: str) -> T needs { http.Client } fails { ApiError } {
+    read<T>(send(access, .Get, path, query, "")?)?
+}
+
+/// A change that Redmine refuses with 403, in words that the user can act on.
+priv fn write(access: Access, method: http.Method, path: str, body: str, what: str) needs { http.Client } fails { ApiError } {
+    try { let _ = send(access, method, path, "", body)? } catch {
+        ApiError { status, message } => {
+            if status == 403 {
+                fail ApiError { status, message: "Redmine does not let you change $what. Ask a project member who may change it." }
+            }
+            fail ApiError { status, message: message.clone() }
+        }
+    }
+}
+
+/// Exchanges a user name and password for the user's API key. The password is used for this one request only.
+pub fn sign_in(access: Access) -> User needs { http.Client } fails { ApiError } {
+    let body = try { get<UserBody>(access, "/users/current.json", "")? } catch {
+        ApiError { status, message } => {
+            if status == 401 { fail ApiError { status, message: "Invalid username or password." } }
+            fail ApiError { status, message: message.clone() }
+        }
+    }
+    if (body.user.api_key ?? "") == "" {
+        fail ApiError {
+            status: 200
+            message: "Redmine did not return an API key for this account. Check that the REST API is enabled on the server."
+        }
+    }
+    body.user
+}
+
+pub fn current_user(access: Access) -> User needs { http.Client } fails { ApiError } {
+    get<UserBody>(access, "/users/current.json", "include=memberships")?.user
+}
+
+priv fn page_query(filters: str, page: u64) -> str { "$filters&limit=$PAGE_SIZE&offset=${page * PAGE_SIZE}" }
+
+priv fn all_issues(access: Access, filters: str) -> Vec<Issue> needs { http.Client } fails { ApiError } {
+    let items: Vec<Issue> = []
+    for page in 0..MAX_PAGES {
+        let got = get<IssuesPage>(access, "/issues.json", page_query(filters, page))?
+        let total = got.total_count
+        let n = got.issues.len()
+        items.append_move(move got.issues)
+        if n < PAGE_SIZE || items.len() >= total { break }
+    }
+    items
+}
+
+priv fn all_entries(access: Access, filters: str) -> Vec<TimeEntry> needs { http.Client } fails { ApiError } {
+    let items: Vec<TimeEntry> = []
+    for page in 0..MAX_PAGES {
+        let got = get<EntriesPage>(access, "/time_entries.json", page_query(filters, page))?
+        let total = got.total_count
+        let n = got.time_entries.len()
+        items.append_move(move got.time_entries)
+        if n < PAGE_SIZE || items.len() >= total { break }
+    }
+    items
+}
+
+/// The filter that keeps a list to one project and its subprojects. Without a project, nothing is filtered.
+priv fn in_project(project: Option<u64>) -> str { if project is .Some(id) { "&project_id=$id" } else { "" } }
+
+/// Every open task assigned to the user. Redmine sorts priorities by their position, so the highest comes first.
+pub fn my_tasks(access: Access, project: Option<u64>) -> Vec<Issue> needs { http.Client } fails { ApiError } {
+    all_issues(access, "assigned_to_id=me&status_id=open&sort=priority%3Adesc${in_project(project)}")?
+}
+
+/// Open tasks assigned to the user that are due in the range, both days included.
+pub fn tasks_due(access: Access, from: str, to: str, project: Option<u64>) -> Vec<Issue> needs { http.Client } fails { ApiError } {
+    all_issues(access, "assigned_to_id=me&status_id=open&due_date=%3E%3C$from%7C$to${in_project(project)}")?
+}
+
+/// Time the user logged in the range, both days included.
+pub fn my_entries(access: Access, from: str, to: str, project: Option<u64>) -> Vec<TimeEntry> needs { http.Client } fails { ApiError } {
+    all_entries(access, "user_id=me&from=$from&to=$to${in_project(project)}")?
+}
+
+/// The time logged on a task, the latest day first.
+pub fn issue_entries(access: Access, issue: u64) -> Vec<TimeEntry> needs { http.Client } fails { ApiError } {
+    all_entries(access, "issue_id=$issue&sort=spent_on%3Adesc")?
+}
+
+pub fn issue(access: Access, id: u64) -> IssueDetails needs { http.Client } fails { ApiError } {
+    get<IssueBody>(access, "/issues/$id.json", "include=journals,attachments,children,relations")?.issue
+}
+
+pub fn time_entry(access: Access, id: u64) -> TimeEntry needs { http.Client } fails { ApiError } {
+    get<EntryBody>(access, "/time_entries/$id.json", "")?.time_entry
+}
+
+pub fn statuses(access: Access) -> Vec<Ref> needs { http.Client } fails { ApiError } {
+    get<StatusesBody>(access, "/issue_statuses.json", "")?.issue_statuses
+}
+
+pub fn priorities(access: Access) -> Vec<Ref> needs { http.Client } fails { ApiError } {
+    get<PrioritiesBody>(access, "/enumerations/issue_priorities.json", "")?.issue_priorities
+}
+
+pub fn activities(access: Access) -> Vec<Ref> needs { http.Client } fails { ApiError } {
+    get<ActivitiesBody>(access, "/enumerations/time_entry_activities.json", "")?.time_entry_activities
+}
+
+pub fn create_entry(access: Access, move draft: EntryDraft) needs { http.Client } fails { ApiError } {
+    let body = std.json.encode(EntryDraftBody { time_entry: move draft })
+    write(access, .Post, "/time_entries.json", body, "the time on this task")?
+}
+
+pub fn update_entry(access: Access, id: u64, move draft: EntryDraft) needs { http.Client } fails { ApiError } {
+    let body = std.json.encode(EntryDraftBody { time_entry: move draft })
+    write(access, .Put, "/time_entries/$id.json", body, "this log entry")?
+}
+
+pub fn delete_entry(access: Access, id: u64) needs { http.Client } fails { ApiError } {
+    write(access, .Delete, "/time_entries/$id.json", "", "this log entry")?
+}
+
+pub fn update_issue(access: Access, id: u64, move change: IssueChange) needs { http.Client } fails { ApiError } {
+    let body = std.json.encode(IssueChangeBody { issue: move change })
+    write(access, .Put, "/issues/$id.json", body, "this task")?
+}

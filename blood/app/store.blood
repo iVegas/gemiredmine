@@ -1,0 +1,50 @@
+/// The servers that the user has added, in a SQLite database. No password and no API key is written to it.
+namespace gemiredmine.app
+
+@derive(sql.Row)
+priv struct ServerRow { priv id: i64, priv name: str, priv url: str, priv login: str, priv person: str }
+
+pub struct Saved { pub servers: Vec<Server> = [], pub active: u64 = 0 }
+
+priv fn migrations() -> Vec<sql.Migration> {
+    [sql.Migration {
+        version: 1
+        name: "servers and settings"
+        up: """
+            CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+            CREATE TABLE servers (
+                id INTEGER PRIMARY KEY NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL,
+                login TEXT NOT NULL, person TEXT NOT NULL
+            );
+            """
+    }]
+}
+
+pub fn load_saved() -> Saved needs { sql.Db } fails { sql.Error } {
+    let _ = sql.migrate(migrations())?
+    let rows = sql.query_as<ServerRow>("SELECT id, name, url, login, person FROM servers ORDER BY position", [])?
+    let active = sql.scalar_opt<str>("SELECT value FROM settings WHERE key = 'activeServerId'", [])? ?? "0"
+    Saved {
+        servers: [Server { id: r.id.to_u64(), name: r.name.clone(), url: r.url.clone(), login: r.login.clone(), person: r.person.clone() } for r in rows]
+        active: std.num.parse_u64(active) ?? 0
+    }
+}
+
+/// Replaces what is saved, all of it or nothing.
+pub fn save(servers: [Server], active: u64) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.tx_write(|mut tx: sql.Tx| -> i64 {
+        let _ = tx.exec(sql"DELETE FROM servers")?
+        for i in 0..servers.len() {
+            let s: view Server = servers[i]
+            let _ = tx.exec(sql"INSERT INTO servers (id, position, name, url, login, person) VALUES (${s.id}, ${i}, ${s.name}, ${s.url}, ${s.login}, ${s.person})")?
+        }
+        tx.exec(sql"INSERT OR REPLACE INTO settings (key, value) VALUES ('activeServerId', ${"$active"})")?
+    })?
+}
+
+/// The folder of this version of the app. It is not the folder of the current app, whose data is left alone.
+pub fn data_dir() -> Option<str> needs { std.sys.Env } {
+    if std.sys.Env.var_non_empty("XDG_DATA_HOME") is .Some(base) { return .Some(std.path.join(base, "gemiredmine-blood")) }
+    if std.sys.Env.var_non_empty("HOME") is .Some(home) { return .Some(std.path.join(home, ".local/share/gemiredmine-blood")) }
+    .None
+}

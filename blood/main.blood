@@ -1,0 +1,116 @@
+/// Gemiredmine in Blood: one native window, no webview.
+namespace gemiredmine
+
+const TITLE: str = "Gemiredmine (Blood)"
+const WAKE: [u8; 1] = b"x"
+
+/// Answers requests until there are no more to come.
+priv fn work(jobs: std.sync.Channel<gemiredmine.app.Ticket>, answers: std.sync.Channel<gemiredmine.app.Answer>, wake: std.os.Fd)
+    needs { http.Client, std.sys.Net }
+{
+    while (try jobs.recv()).ok() is .Some(ticket) {
+        let reply = gemiredmine.app.run_job(ticket.job)
+        let _ = answers.try_send(gemiredmine.app.Answer { session: ticket.session, reply })
+        // The window sleeps until something happens. A full socket wakes it as well, so a failure here is no loss.
+        std.sys.Net.send(wake, WAKE) ?? ()
+    }
+}
+
+/// The database file, in a folder that is made when it is missing. None when there is no place for it.
+priv fn database() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    let .Some(dir) = gemiredmine.app.data_dir() else { return .None }
+    if (try std.sys.Fs.make_dir_all(dir)).is_err() { return .None }
+    .Some(std.path.join(dir, "gemiredmine.db"))
+}
+
+priv fn load(path: Option<str>) -> gemiredmine.app.Saved needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let .Some(file) = path else { return gemiredmine.app.Saved {} }
+    try { provide { sql.sqlite.Open(file, .{}) } { gemiredmine.app.load_saved()? } } catch {
+        _ => { std.sys.Stdio.eprintln("The saved servers cannot be read."); gemiredmine.app.Saved {} }
+    }
+}
+
+priv fn save(path: Option<str>, servers: [gemiredmine.app.Server], active: u64) needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let .Some(file) = path else { return }
+    try { provide { sql.sqlite.Open(file, .{}) } { gemiredmine.app.save(servers, active)? } } catch {
+        _ => std.sys.Stdio.eprintln("The servers cannot be saved.")
+    }
+}
+
+priv fn local_now() -> std.time.DateTime needs { std.sys.Clock } {
+    let now = std.sys.Clock.wall()
+    std.time.local(now) ?? std.time.utc(now)
+}
+
+/// Opens a page of the Redmine server in the system's browser. The address is an argument of its own, so the shell
+/// does not read it. The shell is there to not wait: `xdg-open` can run for as long as the browser does.
+priv fn open_in_browser(url: str) needs { std.sys.Process, std.sys.Stdio } {
+    let cmd = std.sys.command("sh")
+    cmd.args.push("-c")
+    cmd.args.push("xdg-open \"$1\" >/dev/null 2>&1 &")
+    cmd.args.push("sh")
+    cmd.args.push(url.clone())
+    let opened: Option<std.sys.Output> = try std.sys.Process.run(cmd)
+    if opened.is_none() { std.sys.Stdio.eprintln("The page cannot be opened in a browser.") }
+}
+
+pub fn main() -> u8 {
+    provide {
+        std.sys.Host, http.DnsLookup, std.tasks.PoolTasks, ui.WindowHost
+        // A Redmine server is often on the company's own network, and some have no certificate.
+        http.ClientFetch(http.ClientFetchConfig { allow_http: true, allow_private_ips: true })
+    } {
+        let file = database()
+        let start = local_now()
+        let st = gemiredmine.app.State.new(start.date)
+        st.zone_seconds = std.sys.Clock.zone_offset(std.sys.Clock.wall()) ?? 0
+        st.restore(load(file))
+        try {
+            let (rx, tx) = std.sys.Unix.pair_nonblocking()?
+            defer std.sys.Fs.close_quiet(move rx)
+            defer std.sys.Fs.close_quiet(move tx)
+            let jobs = std.sync.Channel.new<gemiredmine.app.Ticket>(0)
+            defer std.sync.Channel.release(move jobs)
+            let answers = std.sync.Channel.new<gemiredmine.app.Answer>(0)
+            defer std.sync.Channel.release(move answers)
+            scope {
+                let first = fork { work(jobs, answers, tx) }
+                let second = fork { work(jobs, answers, tx) }
+                let third = fork { work(jobs, answers, tx) }
+                {
+                    let r = ui.app.Runner.open<ui.app.Main, gemiredmine.app.Msg>()
+                    defer r.close()
+                    let bytes = std.bytes.Bytes.with_capacity(64)
+                    while r.next(mut st,
+                        { _s, sh =>
+                            sh.window_with(ui.app.MAIN, TITLE, ui.app.WindowSpec { theme: .Light, ..ui.app.WindowSpec.standard(1024.0, 768.0) })
+                            sh.fd(rx.borrow().raw_fd(), .Woken)
+                        },
+                        { _id, s, v => gemiredmine.app.draw(s, mut v) },
+                        { s, move msg, _cmds =>
+                            s.today = local_now().date
+                            if msg is .Woken {
+                                bytes.clear()
+                                let _ = std.sys.Net.recv_upto(rx, mut bytes, 64) ?? 0
+                                while answers.try_recv() is .Ok(got) { gemiredmine.app.receive(mut s, got.clone()) }
+                            } else {
+                                gemiredmine.app.update(mut s, move msg)
+                            }
+                            for ticket in s.jobs { let _ = jobs.try_send(ticket.clone()) }
+                            s.jobs.clear()
+                            if s.save_servers { s.save_servers = false; save(file, s.servers, s.active) }
+                            if s.open_url != "" { open_in_browser(s.open_url); s.open_url = "" }
+                        }) {}
+                }
+                // The window is gone. A request that is still waiting for a server is not waited for.
+                std.sync.Channel.close(jobs)
+                std.tasks.Task.cancel(move first)
+                std.tasks.Task.cancel(move second)
+                std.tasks.Task.cancel(move third)
+            }
+            0
+        } catch {
+            _ => { std.sys.Stdio.eprintln("The window cannot be opened."); 1 }
+        }
+    }
+}

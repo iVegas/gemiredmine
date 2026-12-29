@@ -1,0 +1,118 @@
+/// The requests that the window asks for. They run in background tasks, so a slow server never stops the window.
+namespace gemiredmine.app
+
+/// Which month data is for: the one on the dashboard or the one on the calendar.
+@derive(Copy, Eq) pub enum MonthSlot { Dashboard, Calendar }
+
+pub enum Job {
+    SignIn { server: u64, access: gemiredmine.redmine.Access }
+    Projects { access: gemiredmine.redmine.Access }
+    Tasks { access: gemiredmine.redmine.Access, project: Option<u64> }
+    Month { access: gemiredmine.redmine.Access, project: Option<u64>, slot: MonthSlot, month: gemiredmine.work.Month }
+    /// The lists that forms offer.
+    Lists { access: gemiredmine.redmine.Access }
+    Task { access: gemiredmine.redmine.Access, id: u64 }
+    Entry { access: gemiredmine.redmine.Access, id: u64 }
+    SaveEntry { access: gemiredmine.redmine.Access, id: Option<u64>, draft: gemiredmine.redmine.EntryDraft }
+    DeleteEntry { access: gemiredmine.redmine.Access, id: u64 }
+    ChangeTask { access: gemiredmine.redmine.Access, id: u64, change: gemiredmine.redmine.IssueChange }
+}
+
+/// What part of the window a request was for, so that its failure is shown there.
+@derive(Copy, Eq) pub enum Part { SignIn { server: u64 }, Projects, Tasks, Month(MonthSlot), Lists, Task(u64), Entry(u64), Save }
+
+pub enum Reply {
+    SignedIn { server: u64, user: gemiredmine.redmine.User }
+    Projects { projects: Vec<gemiredmine.redmine.Ref> }
+    Tasks { tasks: Vec<gemiredmine.redmine.Issue> }
+    Month {
+        slot: MonthSlot, month: gemiredmine.work.Month
+        entries: Vec<gemiredmine.redmine.TimeEntry>, tasks: Vec<gemiredmine.redmine.Issue>
+    }
+    Lists { lists: Lists }
+    Task { task: gemiredmine.redmine.IssueDetails, entries: Vec<gemiredmine.redmine.TimeEntry> }
+    Entry { entry: gemiredmine.redmine.TimeEntry }
+    Saved { note: str }
+    Failed { part: Part, status: u16, message: str }
+}
+
+pub struct Lists {
+    pub statuses: Vec<gemiredmine.redmine.Ref> = []
+    pub priorities: Vec<gemiredmine.redmine.Ref> = []
+    pub activities: Vec<gemiredmine.redmine.Ref> = []
+}
+
+/// A request with the number of the session it belongs to. Answers of a session that has ended are dropped.
+pub struct Ticket { pub session: u64, pub job: Job }
+pub struct Answer { pub session: u64, pub reply: Reply }
+
+pub fn Job.part(j: Job) -> Part {
+    match j {
+        Job.SignIn { server, .. } => .SignIn { server }
+        Job.Projects { .. } => .Projects
+        Job.Tasks { .. } => .Tasks
+        Job.Month { slot, .. } => .Month(slot)
+        Job.Lists { .. } => .Lists
+        Job.Task { id, .. } => .Task(id)
+        Job.Entry { id, .. } => .Entry(id)
+        Job.SaveEntry { .. } | Job.DeleteEntry { .. } | Job.ChangeTask { .. } => .Save
+    }
+}
+
+priv fn answer(job: Job) -> Reply needs { http.Client } fails { gemiredmine.redmine.ApiError } {
+    match job {
+        Job.SignIn { server, access } => {
+            let user = if access.api_key == "" { gemiredmine.redmine.sign_in(access)? } else { gemiredmine.redmine.current_user(access)? }
+            // Redmine repeats the key only on some versions, so the one that worked is kept.
+            if access.api_key != "" { user.api_key = .Some(access.api_key.clone()) }
+            Reply.SignedIn { server, user }
+        }
+        Job.Projects { access } => {
+            let user = gemiredmine.redmine.current_user(access)?
+            Reply.Projects { projects: [m.project.clone() for m in user.memberships] }
+        }
+        Job.Tasks { access, project } => Reply.Tasks { tasks: gemiredmine.redmine.my_tasks(access, project)? }
+        Job.Month { access, project, slot, month } => {
+            let from = gemiredmine.work.day_key(month.first())
+            let to = gemiredmine.work.day_key(month.last())
+            let entries = gemiredmine.redmine.my_entries(access, from, to, project)?
+            let tasks = gemiredmine.redmine.tasks_due(access, from, to, project)?
+            Reply.Month { slot, month, entries, tasks }
+        }
+        Job.Lists { access } => Reply.Lists { lists: Lists {
+            statuses: gemiredmine.redmine.statuses(access)?
+            priorities: gemiredmine.redmine.priorities(access)?
+            activities: gemiredmine.redmine.activities(access)?
+        } }
+        Job.Task { access, id } => {
+            let task = gemiredmine.redmine.issue(access, id)?
+            let entries = gemiredmine.redmine.issue_entries(access, id)?
+            Reply.Task { task, entries }
+        }
+        Job.Entry { access, id } => Reply.Entry { entry: gemiredmine.redmine.time_entry(access, id)? }
+        Job.SaveEntry { access, id, draft } => {
+            let hours = gemiredmine.work.show_hours(draft.hours)
+            if id is .Some(n) {
+                gemiredmine.redmine.update_entry(access, n, draft.clone())?
+                Reply.Saved { note: "Saved." }
+            } else {
+                gemiredmine.redmine.create_entry(access, draft.clone())?
+                Reply.Saved { note: "Logged $hours." }
+            }
+        }
+        Job.DeleteEntry { access, id } => {
+            gemiredmine.redmine.delete_entry(access, id)?
+            Reply.Saved { note: "Deleted." }
+        }
+        Job.ChangeTask { access, id, change } => {
+            gemiredmine.redmine.update_issue(access, id, change)?
+            Reply.Saved { note: "Saved." }
+        }
+    }
+}
+
+pub fn run_job(job: Job) -> Reply needs { http.Client } {
+    try { answer(job)? } catch {
+        gemiredmine.redmine.ApiError { status, message } => Reply.Failed { part: job.part(), status, message: message.clone() }
+    }
+}
