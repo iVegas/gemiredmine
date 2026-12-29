@@ -31,6 +31,11 @@ export function appDataDirFor(spec: string): string {
   return join(base, DATA_DIR_NAME);
 }
 
+/** The folder for the webview's own storage on Windows, for a spec file. On Linux XDG_DATA_HOME decides. */
+export function webviewDataDirFor(spec: string): string {
+  return join(dataHomeFor(spec), 'webview');
+}
+
 /**
  * The environment that starts the app with a spec's data folder. XDG_DATA_HOME also moves the webview's own storage on
  * Linux; GEMIREDMINE_DATA_DIR moves the app's database on every system (Windows finds %LOCALAPPDATA% without reading

@@ -11,7 +11,7 @@ import { basename, join, resolve } from 'node:path';
 import { browser } from '@wdio/globals';
 import { writeElectrobunFolder } from './support/electrobun-folder.ts';
 import { startMock, stop, waitForFreePort, waitForPort } from './support/processes.ts';
-import { appDataDirFor, appEnvironmentFor, dataHomeFor } from './support/env.ts';
+import { appDataDirFor, appEnvironmentFor, dataHomeFor, webviewDataDirFor } from './support/env.ts';
 
 const app = process.env.E2E_APP;
 if (!app) throw new Error('Set E2E_APP to the executable to test.');
@@ -67,13 +67,20 @@ export const config: WebdriverIO.Config = {
 
   // A tauri-driver per spec file, so the app it starts has that spec's data folder (support/env.ts). A restart inside a
   // spec keeps the folder.
-  beforeSession: async (_config, _capabilities, specs) => {
+  beforeSession: async (_config, capabilities, specs) => {
     const spec = basename(specs[0] ?? 'spec');
     const dataHome = dataHomeFor(spec);
     rmSync(dataHome, { recursive: true, force: true });
     mkdirSync(dataHome, { recursive: true });
     // On a Windows runner a spec's app folder can be outside dataHome (support/env.ts).
     rmSync(appDataDirFor(spec), { recursive: true, force: true });
+    // By default msedgedriver gives each session a temporary folder for WebView2, and deletes it at the end. The webview's
+    // storage must outlive a restart inside a spec, as it does for a user and on Linux.
+    if (process.platform === 'win32') {
+      Object.assign(capabilities, {
+        'tauri:options': { application: app, webviewOptions: { userDataFolder: webviewDataDirFor(spec) } },
+      });
+    }
     // Gate G6: the app starts on the folder an Electrobun build left behind.
     if (spec === 'data-continuity.spec.ts') writeElectrobunFolder(appDataDirFor(spec));
     // The previous spec's drivers may still be ending: tauri-driver does not wait for the native driver it stops. With a
