@@ -1113,7 +1113,7 @@ folder, and keeps it over a restart. On Linux `XDG_DATA_HOME` already did this.
 ## The timer in the end-to-end tests (2026-12-30)
 
 The task timer is described in [`../themes.md`](../themes.md), "The timer". `e2e/specs/timer.spec.ts` starts one, restarts
-the app and logs its time. Like the layout it is kept in local storage, so on Windows it needs the folder above.
+the app and logs its time, and starts another from the bar. Like the layout it is kept in local storage, so on Windows it needs the folder above.
 
 ## Before: land PR 2, then PR 2b (done)
 

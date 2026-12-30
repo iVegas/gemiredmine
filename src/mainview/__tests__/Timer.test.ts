@@ -41,6 +41,7 @@ describe.each(['plain', 'workbench', 'board'])('the timer in the %s layout', (th
       names: {},
     }) as never);
     api.listTimeActivities.mockResolvedValue([{ id: 8, name: 'Development' }]);
+    api.getAssistantSettings.mockResolvedValue({ provider: 'openai-compatible', baseUrl: '', model: '', voice: null } as never);
     api.listTaskOptions.mockResolvedValue({ statuses: [], priorities: [] });
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
     localStorage.clear();
@@ -56,6 +57,74 @@ describe.each(['plain', 'workbench', 'board'])('the timer in the %s layout', (th
     vi.unstubAllGlobals();
     themeId.set(null);
     timers.set([]);
+  });
+
+  const pick = () => within(screen.getByRole('region', { name: 'Start a timer' }));
+  const mine = (id: number, subject: string, due_date?: string) =>
+    ({ id, subject, due_date, project: { id: 1, name: 'Shop' }, tracker: { id: 1, name: 'Bug' }, status: { id: 1, name: 'New' }, priority: { id: 2, name: 'Normal' } }) as never;
+
+  it.each(['dashboard', 'calendar', 'todo', 'assistant', 'settings', 'about'] as const)('starts on a task from the %s screen, without leaving it', async (view) => {
+    api.listAssignedTasks.mockResolvedValue([mine(3, 'Write the docs', '2026-01-01'), mine(4, 'Fix the login')]);
+    api.listTimeEntries.mockResolvedValue([{ id: 1, issue: { id: 4 }, hours: 1, spent_on: toDateKey(new Date()), project: { id: 1, name: 'Shop' }, activity: { id: 8, name: 'Development' }, user: { id: 1, name: 'Ana' } }]);
+    openView(view);
+    render(App);
+    await fireEvent.click(bar().getByRole('button', { name: 'Start a timer' }));
+    expect(pick().getByRole('searchbox')).toHaveFocus();
+    // The task that time was logged on lately comes before the one that is due.
+    await waitFor(() => expect(pick().getAllByRole('listitem').map((item) => item.textContent)).toEqual([expect.stringContaining('Fix the login'), expect.stringContaining('Write the docs')]));
+
+    await fireEvent.click(pick().getByRole('button', { name: /Write the docs/ }));
+
+    expect(get(timers)).toEqual([expect.objectContaining({ taskId: 3, subject: 'Write the docs', running: true })]);
+    expect(screen.queryByRole('region', { name: 'Start a timer' })).not.toBeInTheDocument();
+    expect(get(activeView)).toBe(view);
+  });
+
+  it('starts and stops with Control+Shift+S', async () => {
+    api.listAssignedTasks.mockResolvedValue([mine(3, 'Write the docs'), mine(4, 'Fix the login')]);
+    render(App);
+    const shortcut = () => fireEvent.keyDown(window, { key: 'S', ctrlKey: true, shiftKey: true });
+    await shortcut();
+    await waitFor(() => expect(pick().getAllByRole('listitem')).toHaveLength(2));
+    await fireEvent.input(pick().getByRole('searchbox'), { target: { value: 'login' } });
+    await fireEvent.submit(pick().getByRole('searchbox').closest('form')!);
+    expect(get(timers)[0]).toMatchObject({ taskId: 4, running: true });
+
+    await shortcut();
+    expect(get(timers)[0].running).toBe(false);
+    expect(get(activeView)).toBe('task:1:4');
+  });
+
+  it('starts on any task by its number, and on none that is not there', async () => {
+    render(App);
+    await fireEvent.click(bar().getByRole('button', { name: 'Start a timer' }));
+    await fireEvent.input(pick().getByRole('searchbox'), { target: { value: '#99' } });
+    await fireEvent.click(pick().getByRole('button', { name: 'Start on task #99' }));
+    expect(await pick().findByText('There is no task #99 that you can see.')).toBeInTheDocument();
+    expect(get(timers)).toEqual([]);
+
+    api.listTasksById.mockResolvedValue([mine(99, 'Not mine')]);
+    await fireEvent.click(pick().getByRole('button', { name: 'Start on task #99' }));
+    await waitFor(() => expect(get(timers)).toEqual([expect.objectContaining({ taskId: 99, subject: 'Not mine', running: true })]));
+  });
+
+  it('closes the choice of a task with Escape and with a click elsewhere', async () => {
+    render(App);
+    const open = bar().getByRole('button', { name: 'Start a timer' });
+    await fireEvent.click(open);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Start a timer' })).not.toBeInTheDocument();
+    expect(open).toHaveFocus();
+    await fireEvent.click(open);
+    await fireEvent.click(document.body);
+    expect(screen.queryByRole('region', { name: 'Start a timer' })).not.toBeInTheDocument();
+  });
+
+  it('is there in a window of its own too', async () => {
+    window.location.hash = '#view=calendar';
+    render(App);
+    expect(bar().getByRole('button', { name: 'Start a timer' })).toBeInTheDocument();
+    window.location.hash = '';
   });
 
   const form = (taskId = 42) => screen.findByRole('form', { name: `Log time on #${taskId}` });
@@ -78,7 +147,7 @@ describe.each(['plain', 'workbench', 'board'])('the timer in the %s layout', (th
 
     await fireEvent.submit(await form());
 
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Timers' })).not.toBeInTheDocument());
+    await waitFor(() => expect(bar().getByText('No timer is running')).toBeInTheDocument());
     expect(api.createLogEntry).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
       taskId: 42,
       spentOn: toDateKey(new Date(ago(95))),
@@ -153,7 +222,7 @@ describe.each(['plain', 'workbench', 'board'])('the timer in the %s layout', (th
 
     await fireEvent.click(bar().getByRole('button', { name: 'Discard the time on #42 Task 42' }));
     await fireEvent.click(bar().getByRole('button', { name: 'Discard' }));
-    expect(screen.queryByRole('region', { name: 'Timers' })).not.toBeInTheDocument();
+    expect(bar().getByText('No timer is running')).toBeInTheDocument();
   });
 
   it('still shows the time of a task whose server was removed', async () => {
@@ -161,6 +230,6 @@ describe.each(['plain', 'workbench', 'board'])('the timer in the %s layout', (th
     render(App);
     expect(bar().getByRole('timer')).toHaveTextContent('1:30:00');
     expect(bar().getByText('(its server was removed)')).toBeInTheDocument();
-    expect(bar().getAllByRole('button').map((button) => button.textContent)).toEqual(['Discard']);
+    expect(within(bar().getByRole('listitem')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Discard']);
   });
 });

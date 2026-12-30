@@ -91,12 +91,13 @@
     </header>
   {/if}
 
+  <TimerBar />
+
   <!-- Whatever goes wrong with keeping the servers or the sign-ins is told everywhere, where the user is working. -->
   {#if !windowView && ($storageProblem || $credentialProblem)}
     <div class="space-y-2 border-b border-gray-200 px-4 py-2"><StorageNotice /></div>
   {/if}
   {#if !windowView}
-    <TimerBar />
     <ApprovalNotice />
   {/if}
   <!-- The chats float over the page. The way to the assistant is in the navigation, so there is no button over the page. -->

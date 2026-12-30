@@ -71,6 +71,7 @@
 
   {#if windowView}
     <WindowHeader />
+    <TimerBar />
   {:else}
     <header class="flex items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-3 py-1.5">
       {#if $hasTopBar}
@@ -95,11 +96,12 @@
       <div class={$hasTopBar ? '' : 'ml-auto'}><UserMenu /></div>
     </header>
 
+    <TimerBar />
+
     <!-- Whatever goes wrong with keeping the servers or the sign-ins is told everywhere, where the user is working. -->
     {#if $storageProblem || $credentialProblem}
       <div class="space-y-2 border-b border-gray-200 px-4 py-2"><StorageNotice /></div>
     {/if}
-    <TimerBar />
     <ApprovalNotice />
     <!-- The chats float over the page. The way to the assistant is in the navigation, so there is no button over the page. -->
     {#if dockFits($activeView)}<AssistantDock button={false} />{/if}
