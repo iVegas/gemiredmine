@@ -80,6 +80,21 @@ export function createRangeLog() {
   };
 }
 
+/** A task by its number, also one that is not assigned to the user. Null when there is none that the user can see. */
+export function createTaskLookup() {
+  const { load, ...state } = createLoader(
+    async (access: ServerAccess, taskId: number) => (await redmineApi.listTasksById(access, [taskId]))[0] ?? null,
+    null as RedmineIssue | null
+  );
+  return {
+    ...state,
+    async load(server: ServerConnection, taskId: number) {
+      const access = accessTo(server);
+      if (access) await load(access, taskId);
+    },
+  };
+}
+
 /** The projects the user takes part in on a server. A chosen project that is no longer one of them is let go. */
 export function createProjectList() {
   const { load, ...state } = createLoader(

@@ -1,5 +1,5 @@
 import { $, $$, browser, expect } from '@wdio/globals';
-import { expectDashboard, signIn } from '../support/app.ts';
+import { expectDashboard, openPrimaryView, signIn } from '../support/app.ts';
 
 const timers = () => $('section[aria-label="Timers"]');
 
@@ -27,6 +27,15 @@ describe('the timer of a task', () => {
     await expect(form.$('option=Development')).toBeExisting();
     await form.$('button[type="submit"]').click();
     await expect($('//p[starts-with(normalize-space(.), "Logged 0.0")]')).toBeDisplayed();
-    await expect(timers()).not.toBeExisting();
+    await expect(timers()).toHaveText(expect.stringContaining('No timer is running'));
+  });
+
+  it('starts from the bar on another screen, on a task that is searched for', async () => {
+    await openPrimaryView('Settings');
+    await $('button[aria-label="Start a timer"]').click();
+    await $('#timer-picker input').setValue('Task 7');
+    await $('//*[@id="timer-picker"]//li//button[.//span[normalize-space(.)="Task 7"]]').click();
+    await expect($('button[aria-label="Stop the timer on #7 Task 7"]')).toBeDisplayed();
+    await expect($('#timer-picker')).not.toBeExisting();
   });
 });
