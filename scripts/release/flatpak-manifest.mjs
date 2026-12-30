@@ -64,6 +64,8 @@ export const FINISH_ARGS = Object.freeze([
   '--device=dri', // GPU rendering in WebKitGTK
   '--socket=pulseaudio', // the microphone of the assistant's voice input (PipeWire serves this socket too)
   '--talk-name=org.freedesktop.secrets', // the sign-in is kept in the system keyring
+  // GNOME's answer to how long ago the last input was, for the activity tracking plugin. It says nothing else about it.
+  '--talk-name=org.gnome.Mutter.IdleMonitor',
 ]);
 
 export function flatpakManifest(info, { env = process.env, projectLicense = packageLicense() } = {}) {

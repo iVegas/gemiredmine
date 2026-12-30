@@ -2,7 +2,7 @@
 // A small stand-in for a Redmine server, for manual checks of the app and for automated tests.
 // It has no dependencies and, like real Redmine servers, sends no CORS headers.
 //
-//   node scripts/dev/mock-redmine.mjs [--port 8123] [--host 127.0.0.1] [--delay-ms 31000]
+//   node scripts/dev/mock-redmine.mjs [--port 8123] [--host 127.0.0.1] [--delay-ms 31000] [--no-companion]
 //
 // Endpoints (Redmine REST API subset the app uses):
 //   GET /users/current.json   Basic alice:secret, or X-Redmine-API-Key: <API_KEY>; anything else gets 401;
@@ -18,6 +18,9 @@
 //     204. Issues every fourth id is assigned to someone else, and those are 403. Changes are kept for the life of the server.
 //   GET /issue_statuses.json, /trackers.json, /enumerations/issue_priorities.json, /enumerations/time_entry_activities.json
 //     the names that journals refer to by id, and the activities that time can be logged under
+//   GET /gemiredmine/features.json, GET and POST /gemiredmine/activity_tracking/segments.json
+//     the companion plugin that Gemiredmine's activity tracking needs (docs/plugins.md, "What the server needs").
+//     With --no-companion they are 404, as on a Redmine without it.
 //
 // Path prefixes turn the same server into a special one, so a base URL such as
 // http://127.0.0.1:8123/moved selects the behaviour:
@@ -251,18 +254,22 @@ function inRange(value, filter) {
 
 /**
  * Creates the server without starting it.
- * @param {{ delayMs?: number, today?: string }} [options]  `today` (YYYY-MM-DD) fixes the date the data is built around.
+ * @param {{ delayMs?: number, today?: string, companion?: boolean }} [options]  `today` (YYYY-MM-DD) fixes the date the data is
+ *   built around. Without `companion` the server is a Redmine without the companion plugin.
  */
-export function createMockRedmine({ delayMs = 31_000, today = new Date().toISOString().slice(0, 10) } = {}) {
+export function createMockRedmine({ delayMs = 31_000, today = new Date().toISOString().slice(0, 10), companion = true } = {}) {
   const issues = buildIssues(today);
   const timeEntries = buildTimeEntries(today);
+  /** What the app sent of the user's activity, by segment id */
+  const segments = new Map();
 
   function handle(request, response, pathname, query, body) {
     const logsTime = request.method === 'POST' && pathname === '/time_entries.json';
     const changesEntry = request.method === 'PUT' && /^\/time_entries\/\d+\.json$/.test(pathname);
     const changesIssue = request.method === 'PUT' && /^\/issues\/\d+\.json$/.test(pathname);
     const deletesEntry = request.method === 'DELETE' && /^\/time_entries\/\d+\.json$/.test(pathname);
-    if (request.method !== 'GET' && !logsTime && !changesEntry && !changesIssue && !deletesEntry) {
+    const sendsSegments = companion && request.method === 'POST' && pathname === '/gemiredmine/activity_tracking/segments.json';
+    if (request.method !== 'GET' && !sendsSegments && !logsTime && !changesEntry && !changesIssue && !deletesEntry) {
       response.writeHead(405).end();
       return;
     }
@@ -271,6 +278,10 @@ export function createMockRedmine({ delayMs = 31_000, today = new Date().toISOSt
       return;
     }
 
+    if (sendsSegments) {
+      keepSegments(response, body);
+      return;
+    }
     if (logsTime) {
       createTimeEntry(response, body);
       return;
@@ -332,9 +343,32 @@ export function createMockRedmine({ delayMs = 31_000, today = new Date().toISOSt
       sendJson(response, 200, { issue_priorities: PRIORITIES.map((priority) => ({ ...priority, is_default: priority.id === 2, active: true })) });
     } else if (pathname === '/enumerations/time_entry_activities.json') {
       sendJson(response, 200, { time_entry_activities: ACTIVITIES.map((activity) => ({ ...activity, is_default: activity.id === 8, active: true })) });
+    } else if (companion && pathname === '/gemiredmine/features.json') {
+      sendJson(response, 200, { api_version: 1, features: { activity_tracking: { version: 1, available: true, reason: null } } });
+    } else if (companion && pathname === '/gemiredmine/activity_tracking/segments.json') {
+      sendJson(response, 200, page([...segments.values()], query, 'segments'));
     } else {
       response.writeHead(404).end();
     }
+  }
+
+  /** Keeps segments of activity. One that is sent again takes the place of the one with the same id. */
+  function keepSegments(response, body) {
+    const sent = parseBody(body)?.segments;
+    if (!Array.isArray(sent) || sent.length > 100) return void sendJson(response, 422, { errors: ['Segments are invalid'] });
+    const accepted = [];
+    const rejected = [];
+    for (const segment of sent) {
+      const { tracked_seconds: tracked, active_seconds: active, idle_seconds: idle } = segment;
+      if (!issues.some((issue) => issue.id === segment.issue_id)) rejected.push({ id: segment.id, error: 'Issue is invalid' });
+      else if (!(tracked > 0 && tracked <= 600 && active >= 0 && idle >= 0 && active + idle <= tracked)) {
+        rejected.push({ id: segment.id, error: 'Seconds are invalid' });
+      } else {
+        segments.set(segment.id, segment);
+        accepted.push(segment.id);
+      }
+    }
+    sendJson(response, 200, { accepted, rejected });
   }
 
   /** Changes a time entry. As Redmine does, the user may change only the entries they logged. */
@@ -462,10 +496,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       port: { type: 'string', default: '8123' },
       host: { type: 'string', default: '127.0.0.1' },
       'delay-ms': { type: 'string', default: '31000' },
+      'no-companion': { type: 'boolean', default: false },
     },
   });
   const port = Number(values.port);
-  const server = createMockRedmine({ delayMs: Number(values['delay-ms']) });
+  const server = createMockRedmine({ delayMs: Number(values['delay-ms']), companion: !values['no-companion'] });
   server.listen(port, values.host, () => {
     const base = `http://${values.host}:${port}`;
     console.log(`Mock Redmine listening on ${base}`);

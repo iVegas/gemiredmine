@@ -3,7 +3,7 @@
 **Start here.** This file says what is done, what is next, and how to check it. The reasoning and the full
 specification of the remaining work are in [`plan.md`](./plan.md).
 
-*Last updated 2026-12-30 (a timer for tasks; see "The timer in the end-to-end tests"). Before: 2026-12-29 (the webview's storage in the Windows tests; see "The webview's storage in the Windows tests"). Before: 2026-12-27 (a start while the last copy quits; see "A start while the last copy is quitting"). Before: 2026-12-23 (MIT licence; see "Decisions before stable"). Before: 2026-12-22 (Capacitor removed; see "Android"). Before: 2026-12-22 (gate G5 on a Windows runner; see "Gate G5: the MSIX upgrade"). Before: 2026-12-21 (quieter end-to-end logs; see "Quieter end-to-end logs"). Before: 2026-12-20 (gate G6 as an end-to-end spec; see "Gate G6: an Electrobun-era data folder"). Before: 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
+*Last updated 2026-12-30 (plugins, and activity tracking as the first one; see "Plugins and activity tracking"). Before: 2026-12-30 (a timer for tasks; see "The timer in the end-to-end tests"). Before: 2026-12-29 (the webview's storage in the Windows tests; see "The webview's storage in the Windows tests"). Before: 2026-12-27 (a start while the last copy quits; see "A start while the last copy is quitting"). Before: 2026-12-23 (MIT licence; see "Decisions before stable"). Before: 2026-12-22 (Capacitor removed; see "Android"). Before: 2026-12-22 (gate G5 on a Windows runner; see "Gate G5: the MSIX upgrade"). Before: 2026-12-21 (quieter end-to-end logs; see "Quieter end-to-end logs"). Before: 2026-12-20 (gate G6 as an end-to-end spec; see "Gate G6: an Electrobun-era data folder"). Before: 2026-12-19 (the first full end-to-end run, and WebDriver on Windows; see "The first full end-to-end run"). Before: 2026-12-16 (PR 3b, the end-to-end tests; see "PR 3b: end-to-end tests"). Before: 2026-12-16 (what is still open, and the plan for PR 3 decided with the owner; see "Next"). Before: 2026-10-28 (a project selector next to the user widget, and what is already logged on the day in the time forms). Before: 2026-10-28 (several chat windows, dragged and resized, a keyboard shortcut, and asking about a task). Before: 2026-10-28 (the assistant floats over the app instead of being a tab). Before: 2026-10-27 (the navigation bar, and an assistant that finds a model on the computer instead of asking for a key). Before: 2026-10-17 (issue #25: user menu layer, task and log tabs in windows, logging time from a task, Secret Service retry). Before: 2026-10-15, after one instance of the app, remembering the sign-in, and the task and log entry views on `claude/sharp-pascal-qbz3f6`. PR 0 and PR 1 are merged (`648fe5b`), and so are pull requests #21, #22 and #23 (PR 2, PR 2b), as `main` shows (`3baf9a8`); the rows below for them were written before that.*
 
 **Keep this file current.** Whoever does a step updates this file in the same pull request: the status table, the
 commit SHAs, anything that went differently from the plan, and what you learned about the environment. Put a decision
@@ -1109,6 +1109,20 @@ is in another folder and was kept.
 
 **Fix** (`e2e/wdio.conf.ts`): on Windows each spec passes `webviewOptions.userDataFolder`, a folder below its own data
 folder, and keeps it over a restart. On Linux `XDG_DATA_HOME` already did this.
+
+## Plugins and activity tracking (2026-12-30)
+
+A proof of concept, described in [`../plugins.md`](../plugins.md). For the shell it adds:
+
+- `src-tauri/src/input_activity.rs` and three commands. It uses `wayland-client` and `wayland-protocols`, which are new, and
+  `zbus`, which the keyring store brought already.
+- `--talk-name=org.gnome.Mutter.IdleMonitor` in the Flatpak, because GNOME has no Wayland protocol for this.
+- `e2e/specs/plugins.spec.ts`. Weston cannot say whether there is input, so there the spec checks that the switch is off with
+  the reason; under mutter and on Windows it records and sends.
+
+Measured by hand with a pointer that moved for four of eight seconds: the current Sway in Arch Linux (protocol version 2) and
+headless mutter 46 both gave 4 active seconds of 8, and 0 of 8 without input. Not tried yet: Windows, the installed Flatpak
+on GNOME, KDE Plasma and Hyprland.
 
 ## The timer in the end-to-end tests (2026-12-30)
 

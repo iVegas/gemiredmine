@@ -4,6 +4,7 @@
   import WelcomeScreen from './WelcomeScreen.svelte';
   import { restoreAgentEndpoint } from './lib/mcp-host';
   import { serversLoadFailed, serversRestored, startPersistence } from './lib/persistence';
+  import { startPluginHost } from './lib/plugin-host';
   import { servers } from './lib/store';
   import { themeId } from './lib/theme';
   import { activeView, openView } from './lib/views';
@@ -16,6 +17,14 @@
   onDestroy(windowView ? startViewWindow(windowView) : startMainWindow());
   // The servers of an earlier run are loaded by the main window only; a view window gets them from it.
   onDestroy(windowView ? () => {} : startPersistence());
+  // The plugins need those servers, and run in the main window only too.
+  let stopPlugins = () => {};
+  let hosting = false;
+  $: if (!windowView && !hosting && $serversRestored && !$serversLoadFailed) {
+    hosting = true;
+    stopPlugins = startPluginHost();
+  }
+  onDestroy(() => stopPlugins());
   // The endpoint for AI agents runs from the main window, and only when the user turned it on in the settings.
   if (!windowView) void restoreAgentEndpoint();
 

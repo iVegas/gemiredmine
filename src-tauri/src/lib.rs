@@ -7,6 +7,7 @@
 mod ai_setup;
 mod automation;
 mod credentials;
+mod input_activity;
 mod mcp;
 mod microphone;
 mod pointer;
@@ -18,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tauri_plugin_fs::FsExt;
 
 /// The folder named by `GEMIREDMINE_DATA_DIR`, made absolute. Empty means unset.
@@ -305,6 +306,33 @@ fn mcp_respond(mcp: tauri::State<'_, Arc<McpState>>, id: u64, body: String) -> R
     }
 }
 
+/// Why this computer cannot say whether the keyboard or mouse is in use, or nothing when it can.
+#[tauri::command]
+async fn input_activity_problem() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(|| input_activity::system_source().err())
+        .await
+        .unwrap_or_else(|error| Some(error.to_string()))
+}
+
+/// Starts measuring input activity, for a plugin that the user turned on. Each minute goes to the main window as an event.
+#[tauri::command]
+fn input_activity_start(
+    app: tauri::AppHandle,
+    recorder: tauri::State<'_, input_activity::Recorder>,
+) -> Result<(), String> {
+    recorder.start(input_activity::system_source, move |minute| {
+        let _ = app.emit_to("main", input_activity::MINUTE_EVENT, minute);
+    })
+}
+
+/// Stops measuring input activity, and gives the minute that has not ended. Nothing is measured after this returns.
+#[tauri::command]
+fn input_activity_stop(
+    recorder: tauri::State<'_, input_activity::Recorder>,
+) -> Option<input_activity::Minute> {
+    recorder.stop()
+}
+
 /// Opens the main window from its entry in the configuration, which has `create: false` so that it is made here: in a
 /// WebDriver session on Windows it takes over the driver's browser arguments and data folder (automation.rs).
 fn create_main_window(
@@ -376,7 +404,10 @@ pub fn run() {
             mcp_reset_token,
             mcp_start,
             mcp_stop,
-            mcp_respond
+            mcp_respond,
+            input_activity_problem,
+            input_activity_start,
+            input_activity_stop
         ])
         .on_window_event(|window, event| {
             // View windows belong to the main window: when it is gone the app ends, whatever else is open.
@@ -392,6 +423,7 @@ pub fn run() {
                 credentials::native_store,
             )));
             app.manage(Arc::new(McpState::new()));
+            app.manage(input_activity::Recorder::default());
             create_main_window(app, webdriver)?;
             // The capability files scope file access to the channel's own data folder. A folder chosen
             // with GEMIREDMINE_DATA_DIR is outside it, so allow that one explicitly.

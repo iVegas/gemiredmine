@@ -10,6 +10,7 @@
   import BottomBar from '../components/BottomBar.svelte';
   import SharedView from '../components/SharedView.svelte';
   import TaskPane from '../components/TaskPane.svelte';
+  import PluginNotices from '../components/PluginNotices.svelte';
   import TimerBar from '../components/TimerBar.svelte';
   import WindowHeader from '../components/WindowHeader.svelte';
   import { dockFits } from '../lib/assistant-dock';
@@ -98,6 +99,7 @@
     <div class="space-y-2 border-b border-gray-200 px-4 py-2"><StorageNotice /></div>
   {/if}
   {#if !windowView}
+    <PluginNotices />
     <ApprovalNotice />
   {/if}
   <!-- The chats float over the page. The way to the assistant is in the navigation, so there is no button over the page. -->
