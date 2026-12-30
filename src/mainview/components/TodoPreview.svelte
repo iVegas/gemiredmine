@@ -2,6 +2,7 @@
   import DashboardCard from './DashboardCard.svelte';
   import type { ServerConnection } from '../lib/store';
   import type { RedmineReference } from '../../core/redmine/types';
+  import { taskChanges } from '../lib/data-changes';
   import { createMyTasks } from '../lib/screen-data';
   import { openTask, openView } from '../lib/views';
   import { formatDueDate, groupTasksByPriority, isOverdue } from '../lib/todo';
@@ -14,7 +15,8 @@
 
   const { data: tasks, loading, error, load } = createMyTasks();
 
-  $: void load(server, project?.id);
+  // Read again after a task was changed in this window. Time logged does not show here (see WorkbenchLayout.svelte).
+  $: void $taskChanges, load(server, project?.id);
 
   $: groups = groupTasksByPriority($tasks);
   // Highest priority first, then the ones due soonest.
