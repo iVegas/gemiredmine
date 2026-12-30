@@ -139,11 +139,18 @@ function contextFor(manifest: PluginManifest, serverId: string, choice: PluginCh
   const feature = manifest.serverFeature?.name;
   if (feature) {
     context.server = {
-      post(resource, body) {
+      async post(resource, body) {
         // The key is looked up for every request, so that a sign-in or sign-out in between counts.
         const server = get(servers).find(({ id }) => id === serverId);
-        if (!server?.apiToken) return Promise.reject(new Error('You are not signed in to this server.'));
-        return redmineApi.postToServerFeature({ baseUrl: server.url, apiKey: server.apiToken }, feature, resource, body);
+        if (!server?.apiToken) throw new Error('You are not signed in to this server.');
+        try {
+          return await redmineApi.postToServerFeature({ baseUrl: server.url, apiKey: server.apiToken }, feature, resource, body);
+        } catch (error) {
+          // The server took the feature away meanwhile, such as when an administrator switched it off. It says why where it lists its features.
+          if ((error as { status?: unknown } | null)?.status !== 403) throw error;
+          const reason = serverProblem(manifest, server.name, await askServerFeatures(server));
+          throw reason ? new Error(reason) : error;
+        }
       },
     };
   }

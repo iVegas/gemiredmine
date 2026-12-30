@@ -69,6 +69,12 @@ describe('the features of a server', () => {
     expect(await kept.json()).toMatchObject({ total_count: 1, segments: [{ id: 's:1', idle_seconds: 300 }] });
   });
 
+  it('are not available when they are switched off, which is a 403 for what is sent', async () => {
+    const switchedOff = await serve({ featuresOn: false });
+    expect((await backend.getServerFeatures(switchedOff)).activity_tracking).toMatchObject({ available: false, reason: expect.stringContaining('switched off') });
+    await expect(backend.postToServerFeature(switchedOff, 'activity_tracking', 'segments', { segments: [segment] })).rejects.toMatchObject({ status: 403 });
+  });
+
   it('are the only thing that can be reached', async () => {
     await expect(backend.postToServerFeature(access, '../issues', 'segments', {})).rejects.toThrow('not a feature');
     await expect(backend.postToServerFeature(access, 'activity_tracking', '../../users', {})).rejects.toThrow('not a feature');

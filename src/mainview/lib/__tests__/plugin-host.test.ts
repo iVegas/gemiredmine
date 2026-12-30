@@ -117,7 +117,7 @@ describe('the plugin host', () => {
 
   it.each([
     ['does not have the feature', {}, 'Work does not support this.'],
-    ['has it, but not for this user', { recorder: { version: 1, available: false, reason: 'Your licence has no seat left.' } }, 'Your licence has no seat left.'],
+    ['has it, but not for this user', { recorder: { version: 1, available: false, reason: 'You need a permission for this.' } }, 'You need a permission for this.'],
     ['has an older version of it', { recorder: { version: 0, available: true, reason: null } }, 'older version'],
   ])('refuses to turn one on when the server %s', async (_case, features, reason) => {
     const { plugin } = recorder();
@@ -223,6 +223,18 @@ describe('what a plugin gets', () => {
     expect(JSON.stringify(contexts[0])).not.toContain(KEY);
     await contexts[0].server?.post('things', { a: 1 });
     expect(api.postToServerFeature).toHaveBeenCalledWith({ baseUrl: work.url, apiKey: KEY }, 'recorder', 'things', { a: 1 });
+  });
+
+  it('says why the server refuses, when it took the feature away meanwhile', async () => {
+    const { plugin, contexts } = recorder();
+    await host(plugin, on);
+    const refused = Object.assign(new Error('403 Forbidden'), { status: 403 });
+    api.postToServerFeature.mockRejectedValueOnce(refused).mockRejectedValueOnce(refused);
+
+    // Still offered: the refusal is about something else.
+    await expect(contexts[0].server?.post('things', {})).rejects.toThrow('403 Forbidden');
+    api.getServerFeatures.mockResolvedValue({ recorder: { version: 1, available: false, reason: 'Recording is switched off.' } });
+    await expect(contexts[0].server?.post('things', {})).rejects.toThrow('Recording is switched off.');
   });
 
   it('is the timer of its own server, told once for each change', async () => {
