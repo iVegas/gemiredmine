@@ -6,6 +6,7 @@ import { startChatPanel } from './assistant-dock';
 import { formatHours, parseHours, toDateKey } from './calendar';
 import { accessTo, describeError } from './loader';
 import type { ServerConnection } from './store';
+import { hoursToLog, settleTimer, type TaskTimer } from './timers';
 import { formatDueDate } from './todo';
 import { setViewLabel, taskView } from './views';
 
@@ -94,6 +95,11 @@ export function createTaskScreen() {
     const saving = writable(false);
     const saveError = writable('');
     const saved = writable('');
+    /** The stopped timer whose time the form was filled with, or null. */
+    const fromTimer = writable<TaskTimer | null>(null);
+    /** Goes up when the user stopped the timer or asked to log its time, so that the form is brought into sight. */
+    const attention = writable(0);
+    let wasRunning = false;
 
     /** Opens the form. The activities are fetched the first time. */
     async function start() {
@@ -111,9 +117,37 @@ export function createTaskScreen() {
       }
     }
 
+    /**
+     * Takes over the time of the task's timer while it is stopped: the form opens with it, for the user to look at and to
+     * log. When the timer runs again or is gone, its hours leave the form, unless the user changed them. The component
+     * calls this whenever the timer changes.
+     */
+    function followTimer(timer: TaskTimer | null) {
+      const before = get(fromTimer);
+      const stopped = timer && !timer.running ? timer : null;
+      if (stopped && stopped.counted !== before?.counted) {
+        // Work that went on past midnight belongs to the day it was started.
+        draft.update((current) => ({ ...current, hours: hoursToLog(stopped), spentOn: toDateKey(new Date(stopped.startedAt)) }));
+        fromTimer.set(stopped);
+        if (!get(open)) void start();
+        if (wasRunning) attention.update((count) => count + 1);
+      } else if (!stopped && before) {
+        fromTimer.set(null);
+        draft.update((current) => (current.hours === hoursToLog(before) ? { ...current, hours: '', spentOn: toDateKey(new Date()) } : current));
+      }
+      wasRunning = timer?.running ?? false;
+    }
+
+    /** Opens the form where the user can see it, to log the time of the timer. */
+    function review() {
+      if (!get(open)) void start();
+      attention.update((count) => count + 1);
+    }
+
     async function submit() {
       const access = accessTo(server);
       if (!access || get(saving)) return;
+      const tracked = get(fromTimer);
       const { hours: typed, spentOn, activityId, comments } = get(draft);
       const hours = parseHours(typed);
       if (hours === null) {
@@ -131,7 +165,8 @@ export function createTaskScreen() {
       try {
         await redmineApi.createLogEntry(access, { taskId, spentOn, hours, activityId, comments: comments.trim() });
         saved.set(`Logged ${formatHours(hours)} on ${formatDueDate(spentOn)}.`);
-        draft.update((current) => ({ ...current, hours: '', comments: '' }));
+        draft.update((current) => ({ ...current, hours: '', comments: '', ...(tracked ? { spentOn: toDateKey(new Date()) } : {}) }));
+        if (tracked) settleTimer(tracked);
         // The entries and the spent time of the task are fetched again, so the new entry is in the list at once.
         await reload();
       } catch (err) {
@@ -141,7 +176,22 @@ export function createTaskScreen() {
       }
     }
 
-    return { open, activities, activitiesError, draft, saving, saveError, saved, start, close: () => open.set(false), submit };
+    return {
+      open,
+      activities,
+      activitiesError,
+      draft,
+      saving,
+      saveError,
+      saved,
+      fromTimer,
+      attention,
+      start,
+      followTimer,
+      review,
+      close: () => open.set(false),
+      submit,
+    };
   }
 
   // Redmine decides which fields this user may change, and a refused change says so.

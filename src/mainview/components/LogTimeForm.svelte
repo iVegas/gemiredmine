@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { RedmineReference } from '../../core/redmine/types';
   import type { ServerConnection } from '../lib/store';
+  import { reveal } from '../lib/reveal';
   import type { LogTimeFormState } from '../lib/task-screen';
   import DayTimeTotals from './DayTimeTotals.svelte';
   import HoursField from './HoursField.svelte';
+  import TimerNote from './TimerNote.svelte';
 
   // The form that logs time on a task. What it does is in lib/task-screen.ts.
 
@@ -13,14 +16,25 @@
   export let project: RedmineReference;
   export let form: LogTimeFormState;
 
-  const { activities, activitiesError, draft, saving, saveError, saved, close, submit } = form;
+  const { activities, activitiesError, draft, saving, saveError, saved, fromTimer, attention, close, submit } = form;
+
+  let element: HTMLFormElement;
+  $: if ($attention > 0) void show();
+
+  /** The form can be below what fits on the screen when the user stops the timer. */
+  async function show() {
+    await tick();
+    if (element) reveal(element);
+  }
 </script>
 
 <form
+  bind:this={element}
   aria-label="Log time on #{taskId}"
   class="mb-4 space-y-3 rounded-md border border-gray-200 bg-gray-50 p-3"
   on:submit|preventDefault={submit}
 >
+  {#if $fromTimer}<TimerNote timer={$fromTimer} />{/if}
   <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
     <HoursField id="log-hours-{taskId}" bind:value={$draft.hours} />
     <label class="flex flex-col gap-1 text-xs font-medium text-gray-700">

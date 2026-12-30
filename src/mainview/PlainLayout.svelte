@@ -2,6 +2,7 @@
   import ViewTabs from './ViewTabs.svelte';
   import PrimaryNav from './PrimaryNav.svelte';
   import AssistantDock from './components/AssistantDock.svelte';
+  import TimerBar from './components/TimerBar.svelte';
   import ProjectSelector from './ProjectSelector.svelte';
   import UserMenu from './UserMenu.svelte';
   import SignInGate from './SignInGate.svelte';
@@ -66,6 +67,7 @@
 
   <!-- A change an agent proposed waits for the user on every tab, so approving it does not need a trip to Settings. -->
   {#if !windowView}
+    <TimerBar />
     <ApprovalNotice />
     <ThemeNotice />
   {/if}

@@ -39,6 +39,7 @@ import {
 import { activeView, closeView, openView, openViews, resetViews } from '../views';
 import { activeProject, activeServerId, projectSelection, selectProject, servers } from '../store';
 import { chooseTheme, themeId } from '../theme';
+import { startTimer, timers } from '../timers';
 
 /** The backend sends a message to this window. */
 function receive<K extends keyof WindowMessages>(name: K, payload: WindowMessages[K]) {
@@ -65,6 +66,7 @@ describe('view windows', () => {
     activeServerId.set('s1');
     projectSelection.set({});
     themeId.set(null);
+    timers.set([]);
     detachedViews.set([]);
     windowDropTarget.set(null);
   });
@@ -105,7 +107,7 @@ describe('view windows', () => {
       expect(desktop.requests.detachView).toHaveBeenCalledWith({
         view: 'calendar',
         title: 'Calendar',
-        session: { servers: [dev], activeServerId: 's1', projectSelection: {}, theme: null },
+        session: { servers: [dev], activeServerId: 's1', projectSelection: {}, theme: null, timers: [] },
       });
       expect(get(openViews)).toEqual(['dashboard', 'todo']);
       expect(get(detachedViews)).toEqual(['calendar']);
@@ -188,7 +190,7 @@ describe('view windows', () => {
       await settle();
 
       expect(desktop.requests.shareSession).toHaveBeenCalledTimes(1);
-      expect(desktop.requests.shareSession).toHaveBeenCalledWith({ servers: [dev, prod], activeServerId: 's2', projectSelection: {}, theme: null });
+      expect(desktop.requests.shareSession).toHaveBeenCalledWith({ servers: [dev, prod], activeServerId: 's2', projectSelection: {}, theme: null, timers: [] });
     });
 
     it('shares the project each server shows with the other windows', async () => {
@@ -205,7 +207,7 @@ describe('view windows', () => {
     it('takes server changes from other windows without sending them back', async () => {
       await detachView('calendar');
 
-      receive('sessionChanged', { servers: [prod], activeServerId: 's2', projectSelection: {}, theme: null });
+      receive('sessionChanged', { servers: [prod], activeServerId: 's2', projectSelection: {}, theme: null, timers: [] });
       await settle();
 
       expect(get(servers)).toEqual([prod]);
@@ -216,7 +218,7 @@ describe('view windows', () => {
     it('takes the project choice of other windows without sending it back', async () => {
       await detachView('calendar');
 
-      receive('sessionChanged', { servers: [dev], activeServerId: 's1', projectSelection: { s1: { id: 2, name: 'Internal' } }, theme: null });
+      receive('sessionChanged', { servers: [dev], activeServerId: 's1', projectSelection: { s1: { id: 2, name: 'Internal' } }, theme: null, timers: [] });
       await settle();
 
       expect(get(projectSelection)).toEqual({ s1: { id: 2, name: 'Internal' } });
@@ -230,9 +232,23 @@ describe('view windows', () => {
       expect(desktop.requests.shareSession).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'workbench' }));
 
       desktop.requests.shareSession.mockClear();
-      receive('sessionChanged', { servers: [dev], activeServerId: 's1', projectSelection: {}, theme: 'plain' });
+      receive('sessionChanged', { servers: [dev], activeServerId: 's1', projectSelection: {}, theme: 'plain', timers: [] });
       await settle();
       expect(get(themeId)).toBe('plain');
+      expect(desktop.requests.shareSession).not.toHaveBeenCalled();
+    });
+
+    it('shares the timers with the other windows, and takes theirs without sending them back', async () => {
+      await detachView('calendar');
+      startTimer({ serverId: 's1', taskId: 42, subject: 'Fix the login' });
+      await settle();
+      const [running] = get(timers);
+      expect(desktop.requests.shareSession).toHaveBeenLastCalledWith(expect.objectContaining({ timers: [running] }));
+
+      desktop.requests.shareSession.mockClear();
+      receive('sessionChanged', { servers: [dev], activeServerId: 's1', projectSelection: {}, theme: null, timers: [] });
+      await settle();
+      expect(get(timers)).toEqual([]);
       expect(desktop.requests.shareSession).not.toHaveBeenCalled();
     });
 
@@ -246,6 +262,7 @@ describe('view windows', () => {
         servers: [{ url: prod.url, name: prod.name, id: prod.id }],
         projectSelection: {},
         theme: null,
+        timers: [],
       });
       await settle();
 
@@ -298,7 +315,7 @@ describe('view windows', () => {
     it('shows only its view, with the servers from the main window', async () => {
       servers.set([]);
       activeServerId.set(null);
-      desktop.requests.getSession.mockResolvedValueOnce({ servers: [dev], activeServerId: 's1', projectSelection: {}, theme: null });
+      desktop.requests.getSession.mockResolvedValueOnce({ servers: [dev], activeServerId: 's1', projectSelection: {}, theme: null, timers: [] });
 
       stop = startViewWindow('calendar');
 
@@ -320,6 +337,7 @@ describe('view windows', () => {
         activeServerId: 's1',
         projectSelection: { s1: { id: 1, name: 'Shop' } },
         theme: null,
+        timers: [],
       });
 
       stop = startViewWindow('calendar');
@@ -329,14 +347,14 @@ describe('view windows', () => {
     });
 
     it('shares its server changes with the other windows', async () => {
-      desktop.requests.getSession.mockResolvedValueOnce({ servers: [dev], activeServerId: 's1', projectSelection: {}, theme: null });
+      desktop.requests.getSession.mockResolvedValueOnce({ servers: [dev], activeServerId: 's1', projectSelection: {}, theme: null, timers: [] });
       stop = startViewWindow('settings');
       await settle();
 
       servers.set([dev, prod]);
       await settle();
 
-      expect(desktop.requests.shareSession).toHaveBeenCalledWith({ servers: [dev, prod], activeServerId: 's1', projectSelection: {}, theme: null });
+      expect(desktop.requests.shareSession).toHaveBeenCalledWith({ servers: [dev, prod], activeServerId: 's1', projectSelection: {}, theme: null, timers: [] });
     });
 
     it('opens other views in the main window', () => {

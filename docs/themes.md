@@ -14,6 +14,8 @@ not work well.
 | The note to users who had the app before there was a choice | `src/mainview/ThemeNotice.svelte` | in Plain, which they have |
 | What the screens load | `src/mainview/lib/screen-data.ts` | yes |
 | A task and a log entry: loading, saving, what a form accepts | `src/mainview/lib/task-screen.ts`, `log-entry-screen.ts` | yes |
+| The timers of tasks: counting, keeping them for the next start | `src/mainview/lib/timers.ts` | yes |
+| The bar with the timers, and a task's timer button | `TimerBar`, `TimerButton` in `src/mainview/components/` | yes, each layout decides where they are |
 | A day's time, changed with one click | `src/mainview/lib/day-screen.ts` | yes, used by Workbench and Board |
 | Tasks by status, and moving them | `src/mainview/lib/board-screen.ts` | yes, used by Board |
 | For a theme without tabs: the tasks kept open, a task as a pane, the bar on a phone, the top of a view window | `src/mainview/lib/record-trail.ts`, `TaskPane`, `BottomBar`, `WindowHeader` in `src/mainview/components/` | yes, used by Workbench and Board |
@@ -49,6 +51,18 @@ A theme never calls `redmineApi` itself. When it needs something that is not sha
   their work until they look at the layouts or keep Plain. Both save Plain as their choice, so the note does not come back.
 - **With one theme** the app asks and tells nothing, and saves no choice. So the stable channel stays quiet until a second
   theme loses its `preview`, and then its users get the note without more code.
+
+## The timer
+
+A task has a button that starts its timer. The timers are in a bar at the top of the main window, in every theme.
+
+- **One runs at a time.** Starting another stops the first, which keeps its time. There is no separate pause: a stopped
+  timer can be continued, logged or discarded.
+- **Nothing is logged without a look.** Stopping opens the task with the hours, to the minute, in its usual log form. The
+  day is the one the timer was last started on. Saving the entry clears the timer; a failed save keeps it.
+- **A timer that runs is a start time, not a counter,** so it goes on while the app is closed or the computer sleeps. It is
+  kept in local storage, like the theme, and goes between windows with the session (`SessionSnapshot`).
+- `timers` in `src/mainview/lib/timers.ts` is the only place with this state. Other code reads that store.
 
 ## Workbench
 

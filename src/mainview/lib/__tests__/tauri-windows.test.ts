@@ -108,6 +108,7 @@ const session: SessionSnapshot = {
   activeServerId: 's1',
   projectSelection: {},
   theme: null,
+  timers: [],
 };
 
 // The main window at (100, 50) in CSS pixels, with its webview under a 37-pixel title bar.

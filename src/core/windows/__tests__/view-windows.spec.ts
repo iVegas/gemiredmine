@@ -115,6 +115,7 @@ const session: SessionSnapshot = {
   activeServerId: 's1',
   projectSelection: {},
   theme: null,
+  timers: [],
 };
 
 /** A screen point over the main window's webview. */
