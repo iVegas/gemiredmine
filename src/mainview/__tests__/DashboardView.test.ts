@@ -5,7 +5,7 @@ import DashboardView from '../DashboardView.svelte';
 import { redmineApi } from '../lib/api';
 import { monthBounds, toDateKey } from '../lib/calendar';
 import { openViews, activeView, resetViews } from '../lib/views';
-import { noteRedmineChange } from '../lib/data-changes';
+import { noteRedmineChange, noteTaskChange } from '../lib/data-changes';
 import type { RedmineIssue, RedmineTimeEntry } from '../../core/redmine/types';
 
 vi.mock('../lib/api', () => ({
@@ -156,5 +156,27 @@ describe('DashboardView Component', () => {
     noteRedmineChange();
 
     await vi.waitFor(() => expect(api.listTimeEntries).toHaveBeenCalledTimes(2));
+  });
+
+  it('loads the tasks again after a task was changed in this window', async () => {
+    const view = render(DashboardView, { props: { server } });
+    const open = view.getByRole('button', { name: 'To-do' });
+    await vi.waitFor(() => expect(open).toHaveAccessibleDescription('4 open tasks assigned to you.'));
+
+    api.listAssignedTasks.mockResolvedValue(assigned.slice(1));
+    noteTaskChange();
+
+    await vi.waitFor(() => expect(open).toHaveAccessibleDescription('3 open tasks assigned to you.'));
+    expect(view.queryByText('Hotfix')).not.toBeInTheDocument();
+  });
+
+  it('does not load the tasks again after time was logged, which the to-do preview does not show', async () => {
+    render(DashboardView, { props: { server } });
+    await vi.waitFor(() => expect(api.listAssignedTasks).toHaveBeenCalledTimes(1));
+
+    noteRedmineChange();
+
+    await vi.waitFor(() => expect(api.listTimeEntries).toHaveBeenCalledTimes(2));
+    expect(api.listAssignedTasks).toHaveBeenCalledTimes(1);
   });
 });
