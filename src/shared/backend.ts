@@ -148,7 +148,9 @@ export interface CredentialOptions {
 import type { AgentSettings } from './agents';
 import type { AssistantKeySlot, AssistantProvider, AssistantSettings, SystemAiSetup } from './assistant';
 import type { LocalModelServer } from '../core/assistant/discovery';
+import type { PluginChoices } from './plugins';
 import type { Proposal } from './proposals';
+import type { ServerFeatures } from './server-features';
 
 export interface GemiBackend {
   signIn(params: SignInParams): Promise<SignInResponse>;
@@ -230,4 +232,16 @@ export interface GemiBackend {
   findSystemAiSetup(): Promise<SystemAiSetup[]>;
   /** Opens the page where a service hands out an API key, in the system browser. */
   openAssistantKeyPage(provider: AssistantProvider): Promise<void>;
+  /** What this server offers the user beyond Redmine itself. Empty for a server without the companion plugin. */
+  getServerFeatures(access: ServerAccess): Promise<ServerFeatures>;
+  /** Sends JSON to one of those features and gives its answer. Nothing else in Redmine can be reached this way. */
+  postToServerFeature(access: ServerAccess, feature: string, resource: string, body: unknown): Promise<unknown>;
+  /** Which of the app's plugins are on, and for which server. None unless the user turned one on. */
+  getPluginChoices(): Promise<PluginChoices>;
+  savePluginChoices(choices: PluginChoices): Promise<void>;
+  /** What a plugin keeps for a server, or null when it keeps nothing. */
+  loadPluginData(pluginId: string, serverId: string): Promise<unknown>;
+  savePluginData(pluginId: string, serverId: string, data: unknown): Promise<void>;
+  /** Deletes what a plugin keeps for a server. Keeping nothing is fine. */
+  deletePluginData(pluginId: string, serverId: string): Promise<void>;
 }

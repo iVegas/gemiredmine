@@ -12,6 +12,7 @@ export interface RedmineClientConfig {
   signal?: AbortSignal;
 }
 
+import { isFeatureName, serverFeaturesFrom, type ServerFeatures } from '../../shared/server-features';
 import type {
   TrackersResponse,
   IssueStatusesResponse,
@@ -325,6 +326,24 @@ export class RedmineClient {
   async getIssue(id: number): Promise<RedmineIssueDetails> {
     const { issue } = await this.request<IssueResponse>(`/issues/${recordId(id)}.json?include=journals,attachments,children,relations`);
     return issue;
+  }
+
+  /** What the server offers this user beyond Redmine itself. A server without the companion plugin offers nothing. */
+  async getServerFeatures(): Promise<ServerFeatures> {
+    let answer: unknown;
+    try {
+      answer = await this.request<unknown>('/gemiredmine/features.json');
+    } catch (error) {
+      if (error instanceof RedmineApiError && error.status === 404) return {};
+      throw error;
+    }
+    return serverFeaturesFrom(answer);
+  }
+
+  /** Sends JSON to a feature of the companion plugin. The names are checked, so that no other address can be reached. */
+  async postToServerFeature(feature: string, resource: string, body: unknown): Promise<unknown> {
+    if (!isFeatureName(feature) || !isFeatureName(resource)) throw new Error(`${feature}/${resource} is not a feature of a server.`);
+    return this.request<unknown>(`/gemiredmine/${feature}/${resource}.json`, { method: 'POST', body: JSON.stringify(body) });
   }
 
   /** One time entry. */

@@ -137,6 +137,13 @@ describe('in the desktop app', () => {
       findLocalModelServers: [],
       findSystemAiSetup: [],
       openAssistantKeyPage: ['gemini'],
+      getServerFeatures: [access],
+      postToServerFeature: [access, 'activity_tracking', 'segments', { segments: [] }],
+      getPluginChoices: [],
+      savePluginChoices: [{ 'activity-tracking': { s1: { enabled: true, settings: {} } } }],
+      loadPluginData: ['activity-tracking', 's1'],
+      savePluginData: ['activity-tracking', 's1', { sessions: [] }],
+      deletePluginData: ['activity-tracking', 's1'],
       listAgentProposals: [],
       saveAgentProposal: [
         {

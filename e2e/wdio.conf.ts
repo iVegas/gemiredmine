@@ -34,6 +34,7 @@ export const config: WebdriverIO.Config = {
     './specs/quitting-instance.spec.ts',
     './specs/detail-tabs.spec.ts',
     './specs/timer.spec.ts',
+    './specs/plugins.spec.ts',
     './specs/workbench.spec.ts',
     './specs/board.spec.ts',
     './specs/layout-choice.spec.ts',

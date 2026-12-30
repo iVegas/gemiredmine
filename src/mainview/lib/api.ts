@@ -63,4 +63,11 @@ export const redmineApi: GemiBackend = {
   findLocalModelServers: () => backend().findLocalModelServers(),
   findSystemAiSetup: () => backend().findSystemAiSetup(),
   openAssistantKeyPage: (provider) => backend().openAssistantKeyPage(provider),
+  getServerFeatures: (access) => backend().getServerFeatures(access),
+  postToServerFeature: (access, feature, resource, body) => backend().postToServerFeature(access, feature, resource, body),
+  getPluginChoices: () => backend().getPluginChoices(),
+  savePluginChoices: (choices) => backend().savePluginChoices(choices),
+  loadPluginData: (pluginId, serverId) => backend().loadPluginData(pluginId, serverId),
+  savePluginData: (pluginId, serverId, data) => backend().savePluginData(pluginId, serverId, data),
+  deletePluginData: (pluginId, serverId) => backend().deletePluginData(pluginId, serverId),
 };

@@ -16,6 +16,7 @@ not work well.
 | A task and a log entry: loading, saving, what a form accepts | `src/mainview/lib/task-screen.ts`, `log-entry-screen.ts` | yes |
 | The timers of tasks: counting, keeping them for the next start | `src/mainview/lib/timers.ts` | yes |
 | The bar with the timers, choosing a task to start on, and a task's timer button | `TimerBar`, `TimerPicker`, `TimerButton` in `src/mainview/components/` | yes, each layout decides where they are |
+| The line that says a plugin is recording | `src/mainview/components/PluginNotices.svelte` ([`plugins.md`](./plugins.md)) | yes, under the bar with the timers |
 | A day's time, changed with one click | `src/mainview/lib/day-screen.ts` | yes, used by Workbench and Board |
 | Tasks by status, and moving them | `src/mainview/lib/board-screen.ts` | yes, used by Board |
 | For a theme without tabs: the tasks kept open, a task as a pane, the bar on a phone, the top of a view window | `src/mainview/lib/record-trail.ts`, `TaskPane`, `BottomBar`, `WindowHeader` in `src/mainview/components/` | yes, used by Workbench and Board |
@@ -102,7 +103,7 @@ The user's open tasks as cards, in a column for each status in the order of the 
 
 ## Adding a theme
 
-1. Write its layout, with `TimerBar` on every screen, and add it to `themesFor` in `src/mainview/themes.ts`, with `preview: true` until it is good enough for
+1. Write its layout, with `TimerBar` on every screen and `PluginNotices` in the main window, and add it to `themesFor` in `src/mainview/themes.ts`, with `preview: true` until it is good enough for
    stable, and draw its picture (240 by 150, in its own fixed colours) as `PlainPicture.svelte` does. The layout gets `windowView`: a view window shows that one view, without navigation.
 2. Add an end-to-end spec for it, as `e2e/specs/workbench.spec.ts`.
 

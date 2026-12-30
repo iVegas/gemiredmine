@@ -11,6 +11,7 @@ import {
   type AssistantSettings,
   type SystemAiSetup,
 } from '../shared/assistant';
+import { PLUGIN_CHOICES_KEY, pluginChoicesFrom, type PluginChoices } from '../shared/plugins';
 import type { Proposal } from '../shared/proposals';
 import type { CredentialOptions, GemiBackend, HistoryNames, LoadedCredentials, ServerAccess } from '../shared/backend';
 import type { BuildInfo } from '../shared/build-info';
@@ -137,6 +138,9 @@ async function historyNames(client: RedmineClient, issue: RedmineIssueDetails): 
   );
   return names;
 }
+
+/** Where a plugin's data for a server is kept among the settings. */
+const pluginDataKey = (pluginId: string, serverId: string) => `plugin:${pluginId}:${serverId}`;
 
 /** Redmine answers 403 to a change the user has no permission for. Says so in words the user can act on. */
 function refusedBy(what: string) {
@@ -485,6 +489,34 @@ export function createBackend(platform: BackendPlatform, options: BackendOptions
       if (!page) throw new Error('That service hands out no API key.');
       await platform.openUrl(page);
     }),
+
+    getServerFeatures: traced('getServerFeatures', (access) =>
+      authorized(access, (transport) => clientFor(access, transport).getServerFeatures())
+    ),
+
+    postToServerFeature: traced('postToServerFeature', (access, feature, resource, body) =>
+      authorized(access, (transport) => clientFor(access, transport).postToServerFeature(feature, resource, body))
+    ),
+
+    getPluginChoices: traced('getPluginChoices', async (): Promise<PluginChoices> =>
+      pluginChoicesFrom(await (await appStorage()).getSetting(PLUGIN_CHOICES_KEY))
+    ),
+
+    savePluginChoices: traced('savePluginChoices', async (choices) =>
+      (await appStorage()).setSetting(PLUGIN_CHOICES_KEY, pluginChoicesFrom(choices))
+    ),
+
+    loadPluginData: traced('loadPluginData', async (pluginId, serverId) =>
+      (await (await appStorage()).getSetting(pluginDataKey(pluginId, serverId))) ?? null
+    ),
+
+    savePluginData: traced('savePluginData', async (pluginId, serverId, data) =>
+      (await appStorage()).setSetting(pluginDataKey(pluginId, serverId), data)
+    ),
+
+    deletePluginData: traced('deletePluginData', async (pluginId, serverId) =>
+      (await appStorage()).removeSetting(pluginDataKey(pluginId, serverId))
+    ),
 
     setBiometricUnlock: traced('setBiometricUnlock', async (enabled) => {
       const store = credentialStore();

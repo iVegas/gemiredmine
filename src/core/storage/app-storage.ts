@@ -17,6 +17,8 @@ export interface AppStorage {
   getSetting<T = unknown>(key: string): Promise<T | undefined>;
   /** Saves a setting as JSON, replacing the value it had. */
   setSetting(key: string, value: unknown): Promise<void>;
+  /** Forgets a setting. One that was never saved is fine. */
+  removeSetting(key: string): Promise<void>;
   /** The changes agents proposed, the newest first. Every one that waits is here; of the decided ones, the latest are. */
   listProposals(): Promise<Proposal[]>;
   /** Keeps a proposed change, or its new status, replacing the one it had. */
@@ -153,6 +155,8 @@ export async function openAppStorage(db: SqlDatabase): Promise<AppStorage> {
     getSetting: (key) => inOrder(() => getSettingNow(key)),
 
     setSetting: (key, value) => inOrder(() => setSettingNow(key, value)),
+
+    removeSetting: (key) => inOrder(() => db.execute('DELETE FROM settings WHERE key = ?', [key])),
 
     listProposals: () =>
       inOrder(async () => {
