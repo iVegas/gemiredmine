@@ -4,13 +4,14 @@ import type { LogEvent } from '../core/diagnostics/aggregator';
 import type { FeedbackInput } from '../core/diagnostics/feedback';
 import type { DevPreviewStatus, FeedbackResult } from '../core/diagnostics/service';
 import type { ProjectSelection, ServerConnection } from '../mainview/lib/store';
+import type { TaskTimer } from '../mainview/lib/timers';
 import type { ViewId } from '../mainview/lib/views';
 import type { Point, Rect, TabEdges } from './windows';
 
 /**
- * The servers, the server in use, the project each server's views show, and the theme. Every window of the app shows the same
- * ones, so the window layer passes them between windows. It keeps them in memory only, and only while a view
- * has a window of its own.
+ * The servers, the server in use, the project each server's views show, the theme, and the timers. Every window of the
+ * app shows the same ones, so the window layer passes them between windows. It keeps them in memory only, and only
+ * while a view has a window of its own.
  */
 export interface SessionSnapshot {
   servers: ServerConnection[];
@@ -18,6 +19,8 @@ export interface SessionSnapshot {
   projectSelection: ProjectSelection;
   /** The id of the theme the user chose, or null while they have not chosen one. */
   theme: string | null;
+  /** The time tracked on tasks that is not logged yet. */
+  timers: TaskTimer[];
 }
 
 /** Where the main window's tab strip is, so that a view window dragged over it can rejoin it. */

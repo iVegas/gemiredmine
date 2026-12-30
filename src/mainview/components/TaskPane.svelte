@@ -9,10 +9,12 @@
   import type { ServerConnection } from '../lib/store';
   import { historyEntries, isTaskOverdue, serverPage, taskFacts } from '../lib/task-details';
   import { createTaskScreen } from '../lib/task-screen';
+  import { reviewing, timerOf, timers } from '../lib/timers';
   import { today } from '../lib/today';
   import { describeDue, formatDueDate } from '../lib/todo';
   import { activeView, taskView } from '../lib/views';
   import LogTimeBox from './LogTimeBox.svelte';
+  import TimerButton from './TimerButton.svelte';
 
   export let server: ServerConnection;
   export let taskId: number;
@@ -27,6 +29,13 @@
     void show(nextServer, nextTaskId);
     void logForm.start();
     void editForm.loadOptions();
+  }
+
+  // The timer of this task: once it is stopped, its time is in the form.
+  $: logForm.followTimer(timerOf($timers, { serverId: server.id, taskId }));
+  $: if ($reviewing?.serverId === server.id && $reviewing.taskId === taskId) {
+    logForm.review();
+    $reviewing = null;
   }
 
   // Tasks stay in the page while the user is elsewhere. One that may have changed meanwhile loads again when it is back
@@ -125,6 +134,12 @@
             {/if}
           </strong>
         </button>
+        <TimerButton
+          serverId={server.id}
+          {taskId}
+          subject={issue.subject}
+          class="min-h-10 rounded-lg border border-blue-600 bg-white px-3 text-[15px] text-blue-700 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        />
       </div>
 
       {#if $saveError && !$editing}<p role="alert" class="text-sm text-red-800">{$saveError}</p>{/if}

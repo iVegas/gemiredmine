@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { formatClock, parseHours } from '../lib/calendar';
+  import { reveal } from '../lib/reveal';
   import type { LogTimeFormState } from '../lib/task-screen';
+  import TimerNote from './TimerNote.svelte';
 
   // Logging time, open at the top of every task because it is what most visits are for. What it does is in
   // lib/task-screen.ts, as in every theme.
@@ -10,18 +13,29 @@
   /** What was spent and estimated so far */
   export let spent: string;
 
-  const { activities, activitiesError, draft, saving, saveError, saved, submit } = form;
+  const { activities, activitiesError, draft, saving, saveError, saved, fromTimer, attention, submit } = form;
   const AMOUNTS = [0.5, 1, 2, 4];
   const field = 'min-h-10 rounded-lg border border-gray-400 bg-white px-3 text-[15px] text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500';
 
   $: hours = parseHours($draft.hours);
+
+  let element: HTMLFormElement;
+  $: if ($attention > 0) void show();
+
+  /** The form can be below what fits on the screen when the user stops the timer. */
+  async function show() {
+    await tick();
+    if (element) reveal(element);
+  }
 </script>
 
-<form aria-label="Log time on #{taskId}" class="flex flex-col gap-3 rounded-xl bg-gray-100 p-4 text-[15px]" on:submit|preventDefault={submit}>
+<form bind:this={element} aria-label="Log time on #{taskId}" class="flex flex-col gap-3 rounded-xl bg-gray-100 p-4 text-[15px]" on:submit|preventDefault={submit}>
   <div class="flex flex-wrap justify-between gap-x-4">
     <h3 class="font-semibold">Log time</h3>
     <span class="text-gray-600">{spent}</span>
   </div>
+
+  {#if $fromTimer}<TimerNote timer={$fromTimer} />{/if}
 
   <div class="flex flex-wrap items-end gap-x-3 gap-y-3">
     <div role="group" aria-label="Common amounts" class="flex gap-1.5">

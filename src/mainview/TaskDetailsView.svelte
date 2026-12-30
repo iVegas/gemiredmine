@@ -3,12 +3,14 @@
   import { formatHours, sumHours } from './lib/calendar';
   import { historyEntries, isTaskOverdue, serverPage, taskFacts } from './lib/task-details';
   import { createTaskScreen } from './lib/task-screen';
+  import { reviewing, timerOf, timers } from './lib/timers';
   import EditTaskForm from './components/EditTaskForm.svelte';
   import LogTimeForm from './components/LogTimeForm.svelte';
   import TaskFileList from './components/TaskFileList.svelte';
   import TaskHistoryList from './components/TaskHistoryList.svelte';
   import TaskLogList from './components/TaskLogList.svelte';
   import TaskRelatedList from './components/TaskRelatedList.svelte';
+  import TimerButton from './components/TimerButton.svelte';
 
   export let server: ServerConnection;
   export let taskId: number;
@@ -18,6 +20,13 @@
   const { open: editing, saved: taskSaved, saveError: taskSaveError } = editForm;
 
   $: void show(server, taskId);
+
+  // The timer of this task: once it is stopped, its time is in the form.
+  $: logForm.followTimer(timerOf($timers, { serverId: server.id, taskId }));
+  $: if ($reviewing?.serverId === server.id && $reviewing.taskId === taskId) {
+    logForm.review();
+    $reviewing = null;
+  }
 
   $: issue = $details?.issue ?? null;
   $: overdue = issue !== null && isTaskOverdue(issue);
@@ -53,6 +62,12 @@
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <TimerButton
+          serverId={server.id}
+          {taskId}
+          subject={issue.subject}
+          class="rounded-md border border-blue-600 bg-white px-3 py-1.5 text-sm text-blue-700 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
         {#if redmineLink}
           <a
             href={redmineLink}

@@ -4,6 +4,7 @@ import { stableJson, viewFromHash } from '../../shared/windows';
 import { hasWindowLayer, onBackendMessage, windowBackend } from './bridge';
 import { activeServerId, projectSelection, servers } from './store';
 import { themeId } from './theme';
+import { timers } from './timers';
 import {
   activeView,
   canDetach,
@@ -47,7 +48,13 @@ export function canDetachViews(): boolean {
 let lastShared = '';
 
 function snapshot(): SessionSnapshot {
-  return { servers: get(servers), activeServerId: get(activeServerId), projectSelection: get(projectSelection), theme: get(themeId) };
+  return {
+    servers: get(servers),
+    activeServerId: get(activeServerId),
+    projectSelection: get(projectSelection),
+    theme: get(themeId),
+    timers: get(timers),
+  };
 }
 
 function applySession(session: SessionSnapshot) {
@@ -56,6 +63,7 @@ function applySession(session: SessionSnapshot) {
   activeServerId.set(session.activeServerId);
   projectSelection.set(session.projectSelection);
   themeId.set(session.theme);
+  timers.set(session.timers);
 }
 
 /** Sends changes to the servers to the other windows, while `active` says there are any. */
@@ -75,7 +83,7 @@ function shareSessionChanges(active: () => boolean): () => void {
       void windowBackend().shareSession(session);
     });
   };
-  const unsubscribers = [servers, activeServerId, projectSelection, themeId].map(store => store.subscribe(queue));
+  const unsubscribers = [servers, activeServerId, projectSelection, themeId, timers].map(store => store.subscribe(queue));
   return () => unsubscribers.forEach(unsubscribe => unsubscribe());
 }
 
