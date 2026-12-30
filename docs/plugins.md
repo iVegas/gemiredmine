@@ -85,10 +85,10 @@ Where it does not work, the switch is off and says why. To see what a desktop re
 
 Redmine's API does not say which plugins a server has, so the app asks an address that only the companion plugin has. That
 plugin does not exist yet. `scripts/dev/mock-redmine.mjs` stands in for it, and with `--no-companion` for a Redmine without it.
+`--features-off` shows one where the feature is switched off.
 
 `GET /gemiredmine/features.json` lists the features for the user who asks. A 404 means that there are none. `reason` is shown
-to the user as it is. Whether someone has paid for a feature is for the server to decide: a check in an open-source app
-would stop nobody.
+to the user as it is.
 
 ```json
 { "api_version": 1, "features": { "activity_tracking": { "version": 1, "available": true, "reason": null } } }
@@ -115,3 +115,6 @@ replaces the earlier one.
 
 The answer is `{ "accepted": ["<id>"], "rejected": [{ "id": "<id>", "error": "<sentence>" }] }`. The app shows a rejected segment
 with its reason and does not send it again. One that is in neither list, and any request that fails, is tried again.
+
+A 403 means that the user may not use the feature any more, such as when an administrator switched it off. The app then asks for the
+features again and shows the `reason`. The segments stay on the computer for up to 14 days, in case the feature comes back.

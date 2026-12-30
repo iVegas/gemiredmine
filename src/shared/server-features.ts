@@ -7,7 +7,7 @@ export interface ServerFeature {
   version: number;
   /** Whether this user may use it on this server */
   available: boolean;
-  /** Why not, in words for the user, or null. The server decides on this, licences included; the app only shows it. */
+  /** Why not, in words for the user, or null. The server decides on this; the app only shows it. */
   reason: string | null;
 }
 
